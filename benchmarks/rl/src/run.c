@@ -145,17 +145,25 @@ int mcb_run_docker_prompt(const struct model_preset *p, const char *ws, const ch
                 fprintf(efp, "CLAUDE_CODE_MAX_OUTPUT_TOKENS=%d\n", p->max_output_tokens);
             }
         } else {
-            /* Native Anthropic Claude Code (setup-token / API key / credentials file). */
+            /* Native Anthropic Claude Code: prefer coding-plan setup-token (sk-ant-oat01-...) or local login;
+             * block accidental pay-per-token ANTHROPIC_API_KEY billing unless MCB_ALLOW_API_BILLING=1. */
             char tok[512] = "";
             if (mcb_load_secret("CLAUDE_CODE_OAUTH_TOKEN", tok, sizeof tok)) {
                 fprintf(efp, "CLAUDE_CODE_OAUTH_TOKEN=%s\n", tok);
-            } else if (mcb_load_secret("ANTHROPIC_API_KEY", tok, sizeof tok)) {
-                fprintf(efp, "ANTHROPIC_API_KEY=%s\n", tok);
             } else {
                 char cred_s[PATH_MAX], cred_d[PATH_MAX];
                 fmt(cred_s, sizeof cred_s, "%s/.claude/.credentials.json", orig_home);
                 fmt(cred_d, sizeof cred_d, "%s/.claude/.credentials.json", ct_home);
-                if (is_regular(cred_s)) copy_file(cred_s, cred_d, 0600);
+                if (is_regular(cred_s)) {
+                    copy_file(cred_s, cred_d, 0600);
+                } else if (getenv("MCB_ALLOW_API_BILLING") &&
+                           mcb_load_secret("ANTHROPIC_API_KEY", tok, sizeof tok)) {
+                    fprintf(efp, "ANTHROPIC_API_KEY=%s\n", tok);
+                } else {
+                    fprintf(stderr, "mcb run: missing CLAUDE_CODE_OAUTH_TOKEN (coding-plan setup-token) or ~/.claude/.credentials.json; refusing pay-per-token ANTHROPIC_API_KEY without MCB_ALLOW_API_BILLING=1\n");
+                    fclose(efp);
+                    return 1;
+                }
             }
         }
         ct_cmd[ctn++] = "claude";

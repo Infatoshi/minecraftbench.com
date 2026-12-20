@@ -67,10 +67,13 @@ Cloud lifecycle (canonical H100 run from start to finish):
    and authorize `anvil`'s SSH key on it.
 3. `mcb cloud sync user@host` from `anvil` (upgrades driver < 620 to 620.70.06 + reboots,
    rsyncs source + `var/assets` + `var/banks`, compiles `mcb`, runs remote CUDA 13.5.1 `mcb build`).
-4. Copy ONLY the single active driver's scoped auth to the remote host (codex: `~/.bun` +
-   `~/.codex/auth.json`; agy: `~/.local/bin/agy` + auth files only; claude native: single
-   `sk-ant-oat01-...` setup token in `CLAUDE_CODE_OAUTH_TOKEN`, never `/login` sessions; claude
-   API/OpenRouter: single `api_key_env` line in remote `~/.env_vars`), then run remote
+4. Always use coding-plan / subscription login auth over pay-per-token API billing, copying
+   ONLY the single active driver's scoped auth to the remote host (codex: `~/.bun` +
+   `~/.codex/auth.json` ChatGPT Pro login; agy: `~/.local/bin/agy` + Google OAuth files only;
+   claude native: Claude Max/Business coding-plan `claude setup-token` `sk-ant-oat01-...` in
+   `CLAUDE_CODE_OAUTH_TOKEN` which bills the subscription without revoking Mac/anvil `/login`
+   sessions, never `ANTHROPIC_API_KEY`; claude API/OpenRouter: prefer coding-plan routes such as
+   Qwen token-plan, single `api_key_env` line in remote `~/.env_vars`), then run remote
    `mcb gate preflight SLUG`.
 5. Launch detached on the remote host with `--skip-java` (Java 1.7.10 oracle lives on `anvil`):
    `nohup ~/.local/bin/mcb run SLUG --budget 12h --episodes 256 --ticks 24000 --skip-java --run-id ID > ~/ID.log 2>&1 < /dev/null &`
