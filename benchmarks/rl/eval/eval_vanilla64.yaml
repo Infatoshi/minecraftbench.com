@@ -1,0 +1,37 @@
+# eval_vanilla64.yaml: host-side vanilla-fidelity 64x64 RGB evaluation config (zero macros, zero dev).
+sim:
+  world:
+    seed: 42
+    render_distance: 4
+  client:
+    ticks_per_step: 1
+    camera: raycast
+    cast_precision: 32
+    observation: 64x64
+  pipeline:
+    kind: snapshot
+    start: spawn
+    worlds: 8
+    groups: 2
+    episode_seconds: 60
+  fidelity:
+    spawning: on
+    spawn_types: monster,creature,ambient,water
+    mobs: all
+    random_ticks: on
+    weather: on
+  engine:
+    device_mesh: 0
+    raycast: host
+    device_generation: off
+    device_light: off
+    render: none
+    tick: host
+  performance:
+    workers: 8
+    streams: 0
+    group: 0
+policy:
+  actions:
+    macros: none
+    picks: off

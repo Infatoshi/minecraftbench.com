@@ -1,51 +1,95 @@
 # minecraftbench.com (AGENTS.md)
 
-<!-- machine: anvil, path: ~/minecraftbench.com -->
+<!-- machine: anvil, path: ~/dev/minecraftbench.com (Mac editing checkout: ~/dev/sites/minecraftbench.com) -->
 
-Home: anvil-primary, canonical at `anvil:~/minecraftbench.com`; public remote
-`github.com/Infatoshi/minecraftbench.com` (Vercel auto-deploys master). CLAUDE.md symlinks here.
+Two checkouts of one repo, public remote `github.com/Infatoshi/minecraftbench.com` (Vercel
+auto-deploys master). CLAUDE.md symlinks here.
+- Mac `~/dev/sites/minecraftbench.com`: git checkout for editing and the website.
+- anvil `~/dev/minecraftbench.com`: GPU host checkout. It also holds the untracked RL state
+  (`benchmarks/rl/var/`, ~77 GB) that never leaves the box except through `mcb cloud sync`.
+Sync tracked files between the two with rsync, excluding `var/`, `out/`, `node_modules/`, `.next/`.
+The older `anvil:~/minecraftbench.com` clone is stale; do not edit there.
 
-Monorepo, kernelbench.com shape: `app/` = Next.js site (reads `benchmarks/*/results/` at build
-time), `benchmarks/rewrite/` = the benchmark. Read `benchmarks/rewrite/SPEC.md` FIRST for any
-bench work - it is the design of record (task, ABI, scoring, threat model). Log decisions in
-`benchmarks/rewrite/DEVLOG.md`.
+## Layout (kernelbench.com shape)
+
+| Path | Purpose |
+|---|---|
+| `app/` | Next.js site, reads benchmark data at build time |
+| `public/` | Site static assets |
+| `benchmarks/rl/` | Pixels-to-raw-input survival agent bench |
+
+`benchmarks/rl/`: an agent gets a stripped Minecraft 1.7.10 C/CUDA simulator (netherite Layer 0)
+and a wall-clock budget, and must train from scratch a policy that maps rendered RGB pixels to
+raw keyboard and mouse input. Scored on 256 unseen fresh-spawn seeds, top episodes replayed
+bit-exact on Vanilla Java 1.7.10. Driven by the C11 `mcb` CLI. Read `benchmarks/rl/SPEC.md`
+(design of record) and `benchmarks/rl/AGENTS.md` (operator guide) before any RL work; log
+milestones in `benchmarks/rl/DEVLOG.md`.
+
+Folders inside `benchmarks/rl/`:
+- `agent/`: what the agent sees: `prompt.txt`, `docs/` (simulator and policy ABI), `starter/`
+  (random `libpolicy.so` example). Copied into every run's template workspace.
+- `docker/`: `Dockerfile.agent` for `minecraftbench-agent:latest` (CUDA 13.5.1, ubuntu24.04).
+  All engine, evaluator, and template builds happen inside this image.
+- `eval/`: host evaluator `mcbench_eval.c`, the policy ABI header `mcbench_policy.h`, the raw
+  engine API `rlraw_api.h`, and the eval config.
+- `src/`: C11 source of `mcb` (one file per verb family, shared `mcb.h`).
+- `sweeps/`: exported per-run summary JSONs (`mcb export`) that feed the site. No weights.
+- `roster.json`: every runnable model preset (slug, driver, model id, effort, endpoint).
+- `out/` (gitignored): build outputs `mcb`, `mcbench_eval`, `libbaseline_random.so`.
+- `var/` (gitignored, anvil and cloud only): built engine, Mojang-derived assets, seed banks,
+  template workspace, gate receipts, queues, runs with weights and transcripts, manifest.
 
 ## Hard rules
+- NEVER commit anything from `benchmarks/rl/var/` (weights, assets, banks, runs, jars, engine
+  builds) or anything from `~/dev/netherite`. The repo is public. `*.o`, `*.so`, `var/`, `out/`,
+  and `public/preview-icons/` are gitignored; keep it that way.
 - NEVER vendor, quote, or copy anything from `~/dev/minecraft/mc-1.11.2-env` into this repo or
   into agent-visible context: it bundles decompiled Mojang source (illegal to redistribute) and
   this repo + its traces are PUBLIC. Only derived data crosses over (block grids, state CSVs,
   frames, scores).
 - Eval integrity is mechanical, never prompt language. Do not add anti-cheat wording to task
-  prompts; fix the harness instead (SPEC section 7). Stating the success BAR is task
-  definition and allowed (prompt v2); anti-cheat threats/warnings are not.
-- GPU work targets anvil GPU1 (RTX 3090, sm_86). Check `nvidia-smi` first - shared box.
+  prompts; fix the harness instead (`benchmarks/rl/SPEC.md` section 6.3). Stating the
+  success BAR is task definition and allowed; anti-cheat threats/warnings are not.
+- Model eligibility: latest frontier models only. No older generations (no GPT-6.2); long runs
+  and GPU spend are reserved for current flagships.
 - NO claude-fable-5 runs on this benchmark (user directive 2026-07-08). Plan-billed claude
   harness runs (opus etc.) only when the user explicitly asks - Max credits are scarce.
-- The prompt is versioned (SPEC section 3). v1/v2 scores never compare. `agent/prompt.txt` is
-  the single prompt file; `app/terminal-hero.tsx` PROMPT must match it verbatim - change both
-  or neither.
+- GPU work on anvil targets its RTX 3090 (sm_86). Check `nvidia-smi` first - shared box.
+- Prompts are versioned. Scores from different prompt versions never compare. The prompt hash
+  is stamped in every run manifest (`prompt_sha256`).
 
-## Runs (benchmarks/rewrite/runner/)
-- `run.sh --harness codex|claude|grok|kimi-claude|zai-claude|deepseek-claude|minimax-claude
-  [--model M] --budget-hours N` (24h ceiling under v2). ALWAYS `--smoke` a new harness first.
-  Then `collect.sh <run_id>` and `score.sh <run_id>`; runs live in /home/mcbench/runs/ (sudo).
-- Before recording a run as self-terminated, check the stream-json log tail for
-  api_error_status/429: credit-wall endings are INFRA + flagged, never a score (fable-5
-  lesson). Eval-container parity rule: a build that succeeds where the agent developed must
-  succeed at eval (CPATH/LIBRARY_PATH for CUDA headers, ubuntu24.04 glibc - both bitten once).
-- leaderboard.json run notes are rank-free (no "leader"/"current best" - they rot; rank lives
-  in the sorted table). `results/runs/` is gitignored EXCEPT `*/scores.json` (the charts need
-  it in the repo - Vercel builds from git, not this disk); full traces are not yet published.
-- pkill on this box: bracket-escape the pattern (`pkill -f "[n]ext-server"`) or the command
-  matches its own shell and kills it (exit 144).
+## Official RL hardware SKU (cloud-agnostic)
+1x NVIDIA H100 80GB PCIe (sm_90), 26-28 vCPU, 180-200 GiB RAM, NVIDIA driver 620+, CUDA 13.5.1
+Docker (`nvidia/cuda:13.5.1-devel-ubuntu24.04`). Equivalent providers: Hyperstack / NVIDIA Brev
+(28 vCPU, 180 GiB), Lambda `gpu_1x_h100_pcie` (26 vCPU, 200 GiB), TensorDock, Hyperbolic, RunPod
+(16 vCPU, 188 GiB; low vCPU), Prime Intellect / Vast.ai (filter to 24-28 vCPU, >= 180 GiB).
+Every run receipt declares the host. anvil (RTX 3090, driver 620.70.06) is dev and smoke only.
+
+## Runbook: "Benchmark <model> on MinecraftBench (high thinking)"
+When Elliot asks to benchmark a model on MinecraftBench (default effort `high`, budget `12h` or `24h`), execute this exact sequence:
+1. **Roster & gate on free `anvil` first:** Check `mcb gate list` on `anvil`. If the model is not in `benchmarks/rl/roster.json`, add one entry using one of the 3 drivers (`codex`, `agy`, or generic `claude` with optional `base_url` + `api_key_env` + `subagent_model`). Run `mcb gate preflight SLUG` on `anvil` and confirm `PASS` (`tool_ok=1`, `leak=0`) before spending cloud GPU money. (For Claude Code inside Docker on `anvil`, pass a single `sk-ant-oat01-...` setup token via `CLAUDE_CODE_OAUTH_TOKEN` since `cswap-private` on `127.0.0.1:41871` is outside Docker's bridge network.)
+2. **Confirm hardware spend (hard gate):** Provision a cloud **1x NVIDIA H100 80GB PCIe (26-28 vCPU, 180-200 GiB RAM)** instance only with Elliot's explicit go (`mcb cloud up` on Lambda, or any SSH-accessible H100 PCIe host on Hyperstack/Brev/TensorDock/RunPod). Authorize `anvil`'s `~/.ssh/id_ed25519.pub` on the remote host.
+3. **Sync, upgrade driver 620+, and build:** Run `mcb cloud sync user@host` from `anvil`. This automatically upgrades NVIDIA driver < 620 to `nvidia-driver-620-server-open` (620.70.06) + reboots, syncs source/assets/64-dev/256-eval banks, compiles `mcb`, and runs CUDA 13.5.1 `mcb build` remotely.
+4. **Transfer ONLY the single active driver's auth (never copy host rules or full `~/.env_vars`):**
+   - `codex`: `rsync ~/.bun/` + `scp ~/.codex/auth.json` (0600, zero `AGENTS.md`/`config.toml`).
+   - `agy`: `scp ~/.local/bin/agy` + copy only `antigravity-oauth-token`, `accounts`, `builtin`, `bin`, `installation_id`, `settings.json` into `~/.gemini/antigravity-cli/`.
+   - `claude` (native): export a single `sk-ant-oat01-...` setup token via `CLAUDE_CODE_OAUTH_TOKEN` (NEVER copy `/login` sessions between machines).
+   - `claude` (Anthropic-compat / OpenRouter): write ONLY that entry's single `api_key_env` into remote `~/.env_vars` (0600).
+5. **Preflight on cloud & launch detached:** Run `mcb gate preflight SLUG` on the cloud host, then launch detached with `--skip-java` (Java 1.7.10 oracle lives on `anvil`, not on cloud VMs):
+   `nohup ~/.local/bin/mcb run SLUG --budget 12h --episodes 256 --ticks 24000 --skip-java --run-id RUN_ID > ~/RUN_ID.log 2>&1 < /dev/null &`
+   Wait ~30s and confirm the Docker container is up, `transcript.jsonl` is growing, and `stderr.log` has zero fatal errors.
+6. **Pull, verify Vanilla Java on `anvil`, audit, and terminate:** Once `done.marker` appears on the cloud host, run `mcb cloud pull user@host RUN_ID` on `anvil` (writes SHA-256 `verified.sha256`), also rsync `workspace/` source (excluding `engine`, `csrc`, `out`, `*.o`, `*.a`) for qualitative code audit, run `mcb replay RUN_ID` on `anvil` (`0 field mismatches, END EQUAL`), inspect `audit.json` + workspace code for qualitative verdict (`clean`/`interesting`/`reward_hack`/`contamination`), run `mcb export RUN_ID --out sweeps/RUN_ID.json`, and immediately terminate the cloud VM (`mcb cloud down INSTANCE_ID --verified-run RUN_ID` and confirm `lambda running` empty).
+7. **Publish:** Update `benchmarks/rl/DEVLOG.md` with primary receipt numbers only, verify `bun run build` on Mac, and ask Elliot before pushing `master` (auto-deploys Vercel).
+
+## RL runs (benchmarks/rl/)
+- Build and install the CLI on a GPU host: `make -C ~/dev/minecraftbench.com/benchmarks/rl mcb install`
+  (installs `~/.local/bin/mcb`, root compiled in). Then `mcb status`, `mcb gate list`, `mcb build`.
+- New roster entry: `mcb gate preflight SLUG` must PASS before any long run.
+- Full verb list and the run lifecycle are in `benchmarks/rl/AGENTS.md`.
 
 ## Site
 - `bun install && bun run dev`. Build check: `bun run build`. Push to master = deploy.
-- Leaderboard data: `benchmarks/rewrite/results/leaderboard.json` (schema-versioned). Charts
-  read `results/runs/<id>/scores.json` (per-class means) via app/_lib/data.ts - keep scored
-  runs' scores.json in the repo or the heatmap row vanishes.
-- Adding a leaderboard column: the baseline rows in app/page.tsx need a matching `<td>-</td>`
-  (misaligned twice already).
+- Homepage `/` renders `app/rl/page.tsx` (pixel-to-raw-input survival curve, runs table, and Excalidraw Gantt inspector).
 
 ## Style
 No emojis, no em dashes. Minimal changes. UV only for Python. Tests/build must pass before done.

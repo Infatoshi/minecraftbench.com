@@ -30,3 +30,12 @@ next-env.d.ts
 
 # local eval run trees
 benchmarks/rewrite/results/runs/
+
+# local-only extracted game textures (never commit Mojang assets)
+public/preview-icons/
+
+# RL benchmark state and build outputs (weights, assets, seed banks, runs, jars, engine)
+benchmarks/rl/var/
+benchmarks/rl/out/
+*.o
+*.so

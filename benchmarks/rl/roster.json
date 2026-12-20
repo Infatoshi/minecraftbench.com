@@ -1,0 +1,145 @@
+[
+  {
+    "slug": "gpt",
+    "harness": "codex",
+    "model": "gpt-6.3-astra",
+    "effort": "high",
+    "display": "GPT-6.3 Astra",
+    "base_url": "",
+    "api_key_env": "",
+    "subagent_model": "",
+    "max_output_tokens": 0
+  },
+  {
+    "slug": "gpt-persistent",
+    "harness": "codex",
+    "model": "gpt-6.3-astra",
+    "effort": "persistent",
+    "display": "GPT-6.3 Astra",
+    "base_url": "",
+    "api_key_env": "",
+    "subagent_model": "",
+    "max_output_tokens": 0
+  },
+  {
+    "slug": "opus",
+    "harness": "claude",
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "display": "Claude Opus 5.5",
+    "base_url": "",
+    "api_key_env": "",
+    "subagent_model": "",
+    "max_output_tokens": 0
+  },
+  {
+    "slug": "opus-max",
+    "harness": "claude",
+    "model": "claude-opus-5-5",
+    "effort": "max",
+    "display": "Claude Opus 5.5",
+    "base_url": "",
+    "api_key_env": "",
+    "subagent_model": "",
+    "max_output_tokens": 0
+  },
+  {
+    "slug": "neon",
+    "harness": "agy",
+    "model": "gemini-4-neon-high",
+    "effort": "high",
+    "display": "Gemini 4 Neon",
+    "base_url": "",
+    "api_key_env": "",
+    "subagent_model": "",
+    "max_output_tokens": 0
+  },
+  {
+    "slug": "neon-xhigh",
+    "harness": "agy",
+    "model": "gemini-4-neon-xhigh",
+    "effort": "xhigh",
+    "display": "Gemini 4 Neon",
+    "base_url": "",
+    "api_key_env": "",
+    "subagent_model": "",
+    "max_output_tokens": 0
+  },
+  {
+    "slug": "helium",
+    "harness": "agy",
+    "model": "gemini-helium-high",
+    "effort": "high",
+    "display": "Gemini Helium",
+    "base_url": "",
+    "api_key_env": "",
+    "subagent_model": "",
+    "max_output_tokens": 0
+  },
+  {
+    "slug": "hydrogen",
+    "harness": "agy",
+    "model": "gemini-4-hydrogen-high",
+    "effort": "high",
+    "display": "Gemini 4 Hydrogen",
+    "base_url": "",
+    "api_key_env": "",
+    "subagent_model": "",
+    "max_output_tokens": 0
+  },
+  {
+    "slug": "deepseek",
+    "harness": "claude",
+    "model": "deepseek-chat",
+    "effort": "high",
+    "display": "DeepSeek V4.1 Flash",
+    "base_url": "https://api.deepseek.com/anthropic",
+    "api_key_env": "DEEPSEEK_API_KEY",
+    "subagent_model": "deepseek-chat",
+    "max_output_tokens": 128000
+  },
+  {
+    "slug": "qwen",
+    "harness": "claude",
+    "model": "qwen3.8-max",
+    "effort": "high",
+    "display": "Qwen 3.8 Max",
+    "base_url": "https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic",
+    "api_key_env": "QWEN_API_KEY",
+    "subagent_model": "qwen3.8-max",
+    "max_output_tokens": 128000
+  },
+  {
+    "slug": "glm",
+    "harness": "claude",
+    "model": "glm-5.2",
+    "effort": "high",
+    "display": "GLM-5.2",
+    "base_url": "https://api.z.ai/api/anthropic",
+    "api_key_env": "ZAI_API_KEY",
+    "subagent_model": "glm-5.2",
+    "max_output_tokens": 128000
+  },
+  {
+    "slug": "minimax",
+    "harness": "claude",
+    "model": "MiniMax-M4",
+    "effort": "high",
+    "display": "MiniMax M4",
+    "base_url": "https://api.minimax.io/anthropic",
+    "api_key_env": "MINIMAX_API_KEY",
+    "subagent_model": "MiniMax-M4",
+    "max_output_tokens": 128000
+  },
+  {
+    "slug": "or-deepseek",
+    "harness": "claude",
+    "model": "deepseek/deepseek-v4.1-flash-1214",
+    "effort": "high",
+    "display": "DeepSeek V4.1 (OR)",
+    "base_url": "https://openrouter.ai/api",
+    "api_key_env": "OPENROUTER_API_KEY",
+    "subagent_model": "deepseek/deepseek-v4.1-flash-1214",
+    "max_output_tokens": 128000
+  }
+]
