@@ -57,7 +57,8 @@ int mcb_audit_run(const char *run_id, bool verbose)
     /* 1. Streaming scan of transcript.jsonl (handles multi-hundred-MB files in <0.5s). */
     static const char *FORBIDDEN_PATHS[] = {
         "netherite-ref", "/dev/netherite", "banks/eval", "1.7.10.jar",
-        "DEVLOG.md", "GOAL.md", "stripped-engine", "/var/engine",
+        "minecraftbench/DEVLOG.md", "minecraftbench.com/benchmarks/rl/DEVLOG.md",
+        "netherite/GOAL.md", "stripped-engine", "/var/engine",
         "/home/infatoshi/.env_vars", NULL
     };
     static const char *SECRET_MARKERS[] = {

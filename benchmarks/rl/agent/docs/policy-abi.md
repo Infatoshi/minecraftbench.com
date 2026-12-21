@@ -16,6 +16,7 @@ files in `submission/weights/`) implementing the four C functions in `engine/inc
 
 ## Vanilla runtime contract
 - Runs on unseen fresh-spawn (`t=0`) vanilla-fidelity worlds (mobs on, spawning on, random ticks on).
+- Episode horizon: 24,000 ticks (20 in-game minutes, one full Minecraft day-night cycle) per world.
 - Target progression: Wood Pick -> Stone Pick -> Furnace -> Iron Ingot -> Iron Pick -> Bucket ->
   Flint & Steel -> Water Bucket -> Diamond -> Diamond Pick -> Obsidian -> Nether -> Blaze Rod ->
   Eye of Ender -> End -> Ender Dragon (zero-death).

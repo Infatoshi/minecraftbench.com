@@ -5,6 +5,7 @@
  * compiled with MACROS=0) + neth_rl_raw(nw, 1) (pure vanilla 1.7.10 raw keyboard and
  * pixel-level GUI mouse cursor, matching ENGINE.md bit-for-bit).
  */
+#define _GNU_SOURCE
 #define _POSIX_C_SOURCE 200809L
 #include <dirent.h>
 #include <dlfcn.h>
@@ -74,10 +75,12 @@ static int64_t read_start_seed(const char *start_dir)
 }
 
 static int write_runtime_yaml(const char *path, int obs_w, int obs_h, int n_envs,
-                              int threads, int64_t seed)
+                              int threads, int64_t seed, int ticks, int device_raycast)
 {
     FILE *f = fopen(path, "w");
     if (!f) return -1;
+    int ep_secs = (ticks / 20) + 120;
+    if (ep_secs < 1800) ep_secs = 1800;
     fprintf(f,
             "sim:\n"
             "  world:\n"
@@ -93,7 +96,7 @@ static int write_runtime_yaml(const char *path, int obs_w, int obs_h, int n_envs
             "    start: spawn\n"
             "    worlds: %d\n"
             "    groups: 1\n"
-            "    episode_seconds: 1800\n"
+            "    episode_seconds: %d\n"
             "  fidelity:\n"
             "    spawning: on\n"
             "    spawn_types: monster,creature,ambient,water\n"
@@ -102,7 +105,7 @@ static int write_runtime_yaml(const char *path, int obs_w, int obs_h, int n_envs
             "    weather: on\n"
             "  engine:\n"
             "    device_mesh: 0\n"
-            "    raycast: host\n"
+            "    raycast: %s\n"
             "    device_generation: off\n"
             "    device_light: off\n"
             "    render: none\n"
@@ -115,9 +118,26 @@ static int write_runtime_yaml(const char *path, int obs_w, int obs_h, int n_envs
             "  actions:\n"
             "    macros: none\n"
             "    picks: off\n",
-            (long long)seed, obs_w, obs_h, n_envs, threads);
+            (long long)seed, obs_w, obs_h, n_envs, ep_secs,
+            device_raycast ? "device" : "host", threads);
     fclose(f);
     return 0;
+}
+
+typedef int (*cuda_memcpy_fn)(void *dst, const void *src, size_t count, int kind);
+
+static cuda_memcpy_fn resolve_cuda_memcpy(void)
+{
+    void *sym = dlsym(RTLD_DEFAULT, "cudaMemcpy");
+    if (sym) return (cuda_memcpy_fn)sym;
+    const char *libs[] = {"libcudart.so", "libcudart.so.13", "libcudart.so.12", NULL};
+    for (int i = 0; libs[i]; ++i) {
+        void *h = dlopen(libs[i], RTLD_LAZY | RTLD_GLOBAL);
+        if (!h) continue;
+        sym = dlsym(h, "cudaMemcpy");
+        if (sym) return (cuda_memcpy_fn)sym;
+    }
+    return NULL;
 }
 
 static int list_starts_dir(const char *dir, char ***out_paths)
@@ -283,6 +303,7 @@ typedef struct {
     int max_stage_any;
     int died;
     int death_tick;
+    int first_tick_0d[16];
     int logs;
     int crafted;
     int had_planks;
@@ -299,6 +320,7 @@ int main(int argc, char **argv)
     const char *tape_out    = NULL;
     const char *rows_out    = NULL;
     const char *json_out    = NULL;
+    const char *raycast_mode = "auto";
     int n = 8, threads = 8, ticks = 1200, episodes_target = 8;
     int cuda_device = 0, zero_obs = 0, composite_gui = 1;
 
@@ -315,6 +337,7 @@ int main(int argc, char **argv)
         else if (!strcmp(a, "--ticks")      && v) ticks           = atoi(argv[++i]);
         else if (!strcmp(a, "--episodes")   && v) episodes_target = atoi(argv[++i]);
         else if (!strcmp(a, "--cuda-device")&& v) cuda_device     = atoi(argv[++i]);
+        else if (!strcmp(a, "--raycast")    && v) raycast_mode    = argv[++i];
         else if (!strcmp(a, "--tape-out")   && v) tape_out        = argv[++i];
         else if (!strcmp(a, "--rows-out")   && v) rows_out        = argv[++i];
         else if (!strcmp(a, "--tape-env")   && v) { (void)argv[++i]; } /* compat */
@@ -388,10 +411,29 @@ int main(int argc, char **argv)
         cam_deg[b] = s * (pow(21.0, fabs(x)) - 1.0) / 20.0 * 90.0;
     }
 
+    cuda_memcpy_fn cuda_memcpy = resolve_cuda_memcpy();
+    int use_device_rc = 0;
+    if (!strcmp(raycast_mode, "device")) {
+        if (!cuda_memcpy) {
+            fprintf(stderr, "FAIL: --raycast device requested but cudaMemcpy unavailable\n");
+            p_destroy(ph);
+            dlclose(dl);
+            return 1;
+        }
+        use_device_rc = 1;
+    } else if (!strcmp(raycast_mode, "auto")) {
+        use_device_rc = (cuda_memcpy != NULL && !zero_obs) ? 1 : 0;
+    } else if (strcmp(raycast_mode, "host") != 0) {
+        fprintf(stderr, "FAIL: --raycast must be auto|device|host\n");
+        p_destroy(ph);
+        dlclose(dl);
+        return 2;
+    }
+
     int64_t seed0 = read_start_seed(start_list[0]);
     char cfg_path[256];
     snprintf(cfg_path, sizeof cfg_path, "/tmp/mcbench_eval_%d.yaml", (int)getpid());
-    if (write_runtime_yaml(cfg_path, obs_w, obs_h, batch_n, threads, seed0) != 0) {
+    if (write_runtime_yaml(cfg_path, obs_w, obs_h, batch_n, threads, seed0, ticks, use_device_rc) != 0) {
         fprintf(stderr, "FAIL: cannot write %s\n", cfg_path);
         p_destroy(ph);
         dlclose(dl);
@@ -410,6 +452,13 @@ int main(int argc, char **argv)
     o.region_spill = "off";
 
     struct nwrl *nw = neth_rl_make_ex(&o, NETH_RL_ANYSEED, err, sizeof err);
+    if (!nw && use_device_rc && !strcmp(raycast_mode, "auto")) {
+        fprintf(stderr, "[mcbench_eval] device raycast init failed (%s); falling back to host\n", err);
+        use_device_rc = 0;
+        write_runtime_yaml(cfg_path, obs_w, obs_h, batch_n, threads, seed0, ticks, 0);
+        memset(err, 0, sizeof err);
+        nw = neth_rl_make_ex(&o, NETH_RL_ANYSEED, err, sizeof err);
+    }
     unlink(cfg_path);
     if (!nw) {
         fprintf(stderr, "FAIL neth_rl_make_ex: %s\n", err);
@@ -425,9 +474,11 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    int *start_ids = calloc((size_t)n_starts, sizeof *start_ids);
+    int load_n = n_starts < episodes_target ? n_starts : episodes_target;
+    if (load_n < 1) load_n = 1;
+    int *start_ids = calloc((size_t)load_n, sizeof *start_ids);
     start_ids[0] = 0;
-    for (int s = 1; s < n_starts; ++s) {
+    for (int s = 1; s < load_n; ++s) {
         int sid = neth_rl_start_load(nw, start_list[s], err, sizeof err);
         if (sid < 0) {
             fprintf(stderr, "FAIL neth_rl_start_load(%s): %s\n", start_list[s], err);
@@ -438,17 +489,35 @@ int main(int argc, char **argv)
         }
         start_ids[s] = sid;
     }
+    n_starts = load_n;
 
     int64_t rshape[4] = {0};
-    uint8_t *rc_host = (uint8_t *)neth_rl_raycast(nw, rshape);
-    if (!rc_host || rshape[1] != obs_h || rshape[2] != obs_w || rshape[3] != 3) {
-        fprintf(stderr, "FAIL raycast shape: got %lldx%lldx%lld expected %dx%dx3\n",
-                (long long)rshape[2], (long long)rshape[1], (long long)rshape[3], obs_w, obs_h);
-        neth_rl_free(nw);
-        p_destroy(ph);
-        dlclose(dl);
-        return 1;
+    uint8_t *rc_host = NULL;
+    void *rc_dev = NULL;
+    if (use_device_rc) {
+        rc_dev = neth_rl_raycast_device(nw, rshape);
+        if (!rc_dev || rshape[1] != obs_h || rshape[2] != obs_w || rshape[3] != 3) {
+            fprintf(stderr, "FAIL device raycast shape: got %lldx%lldx%lld expected %dx%dx3\n",
+                    (long long)rshape[2], (long long)rshape[1], (long long)rshape[3], obs_w, obs_h);
+            neth_rl_free(nw);
+            p_destroy(ph);
+            dlclose(dl);
+            return 1;
+        }
+    } else {
+        rc_host = (uint8_t *)neth_rl_raycast(nw, rshape);
+        if (!rc_host || rshape[1] != obs_h || rshape[2] != obs_w || rshape[3] != 3) {
+            fprintf(stderr, "FAIL raycast shape: got %lldx%lldx%lld expected %dx%dx3\n",
+                    (long long)rshape[2], (long long)rshape[1], (long long)rshape[3], obs_w, obs_h);
+            neth_rl_free(nw);
+            p_destroy(ph);
+            dlclose(dl);
+            return 1;
+        }
     }
+    fprintf(stderr, "[mcbench_eval] obs=%dx%d raycast=%s batch=%d threads=%d episodes=%d ticks=%d\n",
+            obs_w, obs_h, use_device_rc ? "device" : "host", batch_n, threads, episodes_target, ticks);
+    fflush(stderr);
 
     int *ids = malloc((size_t)batch_n * sizeof *ids);
     for (int i = 0; i < batch_n; ++i) ids[i] = i;
@@ -504,6 +573,7 @@ int main(int argc, char **argv)
                 snprintf(results[ep_base + i].seed_name, sizeof results[0].seed_name,
                          "%s", bn ? bn + 1 : start_list[sidx]);
                 results[ep_base + i].death_tick = -1;
+                for (int st_i = 0; st_i < 16; ++st_i) results[ep_base + i].first_tick_0d[st_i] = -1;
             }
         }
 
@@ -529,7 +599,19 @@ int main(int argc, char **argv)
             if (zero_obs) {
                 memset(obs_buf, 0, (size_t)batch_n * obs_bytes);
             } else {
-                memcpy(obs_buf, rc_host, (size_t)batch_n * obs_bytes);
+                if (use_device_rc) {
+                    int ticket = neth_rl_raycast_launch(nw, ids, batch_n, NULL);
+                    if (ticket < 0 || neth_rl_raycast_wait(nw, ticket) != 0) {
+                        fprintf(stderr, "FAIL neth_rl_raycast_launch/wait\n");
+                        return 1;
+                    }
+                    if (cuda_memcpy(obs_buf, rc_dev, (size_t)batch_n * obs_bytes, 2) != 0) {
+                        fprintf(stderr, "FAIL cudaMemcpy D2H\n");
+                        return 1;
+                    }
+                } else {
+                    memcpy(obs_buf, rc_host, (size_t)batch_n * obs_bytes);
+                }
                 if (composite_gui) {
                     int ng = 0;
                     for (int i = 0; i < batch_n; ++i) {
@@ -589,7 +671,12 @@ int main(int argc, char **argv)
                     }
                     int st = check_stage(&cur_res[id]);
                     if (st > er->max_stage_any) er->max_stage_any = st;
-                    if (!er->died && st > er->max_stage_0d) er->max_stage_0d = st;
+                    if (!er->died && st > er->max_stage_0d) {
+                        for (int s = er->max_stage_0d + 1; s <= st && s <= 15; ++s) {
+                            if (er->first_tick_0d[s] < 0) er->first_tick_0d[s] = t;
+                        }
+                        er->max_stage_0d = st;
+                    }
                     if (cur_res[id].st.mined_logs > er->logs) er->logs = cur_res[id].st.mined_logs;
                     if (cur_res[id].st.crafted > er->crafted) er->crafted = cur_res[id].st.crafted;
                     if (!er->died) {
@@ -607,6 +694,10 @@ int main(int argc, char **argv)
             if (tape_out) neth_rl_raw_log(nw, 0, NULL);
         }
         n_done += active;
+        double el_s = (now_ms() - t_start) / 1000.0;
+        fprintf(stderr, "[mcbench_eval] done=%d/%d elapsed=%.1fs env_sps=%.1f\n",
+                n_done, episodes_target, el_s, el_s > 0 ? (double)total_env_steps / el_s : 0.0);
+        fflush(stderr);
     }
 
     /* Assemble Vanilla Java 1.7.10 ep.jsonl tape (merging raw GUI clicks from rlraw_log) */
@@ -670,8 +761,8 @@ int main(int argc, char **argv)
             table_0d  += er->had_table;
             cobble_0d += er->had_cobble;
         }
-        printf("SEED %s alive=%d stage_0d=%d stage_any=%d logs=%d crafted=%d planks=%d table=%d cobble=%d\n",
-               er->seed_name, !er->died, er->max_stage_0d, er->max_stage_any,
+        printf("SEED %s alive=%d death_tick=%d stage_0d=%d stage_any=%d logs=%d crafted=%d planks=%d table=%d cobble=%d\n",
+               er->seed_name, !er->died, er->death_tick, er->max_stage_0d, er->max_stage_any,
                er->logs, er->crafted, er->had_planks, er->had_table, er->had_cobble);
     }
 
@@ -720,6 +811,17 @@ int main(int argc, char **argv)
                     p50_ms, p99_ms, max_ms, latency_pass ? "true" : "false");
             fprintf(jf, "  \"stage_counts_0d\": [");
             for (int s = 1; s <= 15; ++s) fprintf(jf, "%s%d", s > 1 ? "," : "", stage_counts_0d[s]);
+            fprintf(jf, "],\n");
+            fprintf(jf, "  \"best_tick_0d\": [");
+            for (int s = 1; s <= 15; ++s) {
+                int best = -1;
+                for (int i = 0; i < n_done; ++i) {
+                    if (!results[i].died && results[i].first_tick_0d[s] >= 0 &&
+                        (best < 0 || results[i].first_tick_0d[s] < best))
+                        best = results[i].first_tick_0d[s];
+                }
+                fprintf(jf, "%s%d", s > 1 ? "," : "", best);
+            }
             fprintf(jf, "]\n}\n");
             fclose(jf);
         }
