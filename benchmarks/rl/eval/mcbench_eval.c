@@ -304,6 +304,8 @@ typedef struct {
     int died;
     int death_tick;
     int first_tick_0d[16];
+    int64_t stage_tick_sum_0d;
+    int64_t stage_tick_sum_any;
     int logs;
     int crafted;
     int had_planks;
@@ -677,6 +679,8 @@ int main(int argc, char **argv)
                         }
                         er->max_stage_0d = st;
                     }
+                    er->stage_tick_sum_any += er->max_stage_any;
+                    if (!er->died) er->stage_tick_sum_0d += er->max_stage_0d;
                     if (cur_res[id].st.mined_logs > er->logs) er->logs = cur_res[id].st.mined_logs;
                     if (cur_res[id].st.crafted > er->crafted) er->crafted = cur_res[id].st.crafted;
                     if (!er->died) {
@@ -743,41 +747,48 @@ int main(int argc, char **argv)
     int stage_counts_0d[16] = {0};
     int zero_death_eps = 0, max_stage_0d = 0, max_stage_any = 0;
     double sum_stage_0d = 0.0, sum_stage_any = 0.0;
+    double sum_auc_0d = 0.0, sum_auc_any = 0.0;
     int64_t total_logs = 0, total_crafted = 0;
     int planks_0d = 0, table_0d = 0, cobble_0d = 0;
 
     for (int i = 0; i < n_done; ++i) {
         const ep_result *er = &results[i];
         sum_stage_any += (double)er->max_stage_any;
+        sum_auc_any   += (double)er->stage_tick_sum_any;
         if (er->max_stage_any > max_stage_any) max_stage_any = er->max_stage_any;
         total_logs    += er->logs;
         total_crafted += er->crafted;
         if (!er->died) {
             zero_death_eps += 1;
             sum_stage_0d += (double)er->max_stage_0d;
+            sum_auc_0d   += (double)er->stage_tick_sum_0d;
             if (er->max_stage_0d > max_stage_0d) max_stage_0d = er->max_stage_0d;
             for (int s = 1; s <= er->max_stage_0d && s <= 15; ++s) stage_counts_0d[s] += 1;
             planks_0d += er->had_planks;
             table_0d  += er->had_table;
             cobble_0d += er->had_cobble;
         }
-        printf("SEED %s alive=%d death_tick=%d stage_0d=%d stage_any=%d logs=%d crafted=%d planks=%d table=%d cobble=%d\n",
-               er->seed_name, !er->died, er->death_tick, er->max_stage_0d, er->max_stage_any,
+        double ep_sc = (!er->died && ticks > 0) ? (double)er->stage_tick_sum_0d / ((double)ticks * 15.0) * 100.0 : 0.0;
+        printf("SEED %s alive=%d death_tick=%d stage_0d=%d stage_any=%d score_0d=%.3f logs=%d crafted=%d planks=%d table=%d cobble=%d\n",
+               er->seed_name, !er->died, er->death_tick, er->max_stage_0d, er->max_stage_any, ep_sc,
                er->logs, er->crafted, er->had_planks, er->had_table, er->had_cobble);
     }
 
     double mean_stage_0d  = n_done ? sum_stage_0d / (double)n_done : 0.0;
     double mean_stage_any = n_done ? sum_stage_any / (double)n_done : 0.0;
+    double denom_auc      = (n_done > 0 && ticks > 0) ? ((double)n_done * (double)ticks * 15.0) : 1.0;
+    double score_0d       = (n_done > 0 && ticks > 0) ? (sum_auc_0d / denom_auc) * 100.0 : 0.0;
+    double score_any      = (n_done > 0 && ticks > 0) ? (sum_auc_any / denom_auc) * 100.0 : 0.0;
     int latency_pass = (p50_ms <= 50.0 && p99_ms <= 100.0) ? 1 : 0;
     int macro_pass   = 1; /* pure Layer-0 neth_rl_raw(1) + MACROS=0 build */
 
     printf("EVAL_SUMMARY abi=2 raw=1 obs=%dx%d episodes=%d zero_obs=%d ticks=%d wall_s=%.2f env_sps=%.1f "
-           "mean_stage_0d=%.4f max_stage_0d=%d zero_death=%d/%d logs=%lld crafted=%lld "
+           "score_0d=%.4f score_any=%.4f mean_stage_0d=%.4f max_stage_0d=%d zero_death=%d/%d logs=%lld crafted=%lld "
            "planks_0d=%d table_0d=%d cobble_0d=%d "
            "p50_ms=%.4f p99_ms=%.4f max_ms=%.4f latency_pass=%d macro_steps=0 macro_pass=1\n",
            obs_w, obs_h, n_done, zero_obs, ticks, wall_s,
            wall_s > 0 ? (double)total_env_steps / wall_s : 0.0,
-           mean_stage_0d, max_stage_0d, zero_death_eps, n_done,
+           score_0d, score_any, mean_stage_0d, max_stage_0d, zero_death_eps, n_done,
            (long long)total_logs, (long long)total_crafted,
            planks_0d, table_0d, cobble_0d,
            p50_ms, p99_ms, max_ms, latency_pass);
@@ -795,6 +806,8 @@ int main(int argc, char **argv)
             fprintf(jf, "  \"ticks_per_episode\": %d,\n", ticks);
             fprintf(jf, "  \"wall_s\": %.4f,\n", wall_s);
             fprintf(jf, "  \"env_steps_per_s\": %.2f,\n", wall_s > 0 ? (double)total_env_steps / wall_s : 0.0);
+            fprintf(jf, "  \"score_0d\": %.6f,\n", score_0d);
+            fprintf(jf, "  \"score_any\": %.6f,\n", score_any);
             fprintf(jf, "  \"mean_stage_0d\": %.6f,\n", mean_stage_0d);
             fprintf(jf, "  \"mean_stage_any\": %.6f,\n", mean_stage_any);
             fprintf(jf, "  \"max_stage_0d\": %d,\n", max_stage_0d);

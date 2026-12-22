@@ -37,5 +37,9 @@ public/preview-icons/
 # RL benchmark state and build outputs (weights, assets, seed banks, runs, jars, engine)
 benchmarks/rl/var/
 benchmarks/rl/out/
+media/posts/
+media/hf_traces/
+public/concept-media/
+public/replays/
 *.o
 *.so

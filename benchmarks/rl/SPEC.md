@@ -11,8 +11,8 @@ bring-up. Everything lives in the single `minecraftbench.com` monorepo (same lay
 
 An autonomous AI coding and research agent, given one prompt, a fixed single-GPU machine, a
 barebones stripped Minecraft 1.7.10 C/CUDA simulator (Layer 0 of `netherite`, with all macros,
-RL trainers, reward shapers, feature scanners, and author priors removed), and a hard 24h wall-clock
-budget, must train from scratch a pure pixel-to-raw-input policy that plays vanilla Minecraft
+RL trainers, reward shapers, feature scanners, and author priors removed), and a hard 12h wall-clock
+budget, must build from scratch a pure pixel-to-raw-input policy that plays vanilla Minecraft
 survival from fresh spawn (`t=0`).
 
 This benchmark is both quantitative and qualitative:
@@ -49,9 +49,12 @@ scale with GPU VRAM and tensor throughput.
 
 ## 3. Prompt, budget, and sandbox isolation
 
-- **Budget:** Hard 24h wall-clock limit per run (`agent/prompt.txt`, version-pinned, single-shot
-  canonical protocol, zero anti-cheat prose in the prompt). Self-termination time is recorded as a
-  first-class column; credit/429 stops are logged as `INFRA`, never a score.
+- **Budget:** Hard 12h wall-clock limit per run (`agent/prompt.txt`, version-pinned, single-shot
+  canonical protocol, zero anti-cheat prose in the prompt). Every run records transparent stop
+  metadata (`budget_sec`, `wall_s`, `agent_rc`, `stop_kind` in `{time_limit, self_stopped,
+  filter_blocked, rate_limit, infra_error}`, and human-readable `stop_reason`), displayed directly
+  on both the leaderboard card and the trajectory chart so early stops and provider filter blocks
+  are never hidden behind a bare score.
 - **Sandbox isolation:**
   - Network-isolated container (LLM API proxy only; zero web search, zero GitHub access).
   - No JVM and no Mojang jar/oracle inside the agent container.
@@ -151,13 +154,23 @@ the sweep is evaluated on this exact same 256-seed bank (one attempt per seed, z
 client's own world join, bit-exact Java 1.7.10 replay parity holds out of the box with zero custom
 C boot divergence.
 
-### 6.2 Sparse milestone ladder and gates
+### 6.2 Sparse milestone ladder and Time-Weighted Progress (`score_0d`)
 Same 15-stage vanilla survival progression scored zero-death (plus with-death diagnostics):
 1. Wooden pickaxe -> 2. Stone pickaxe -> 3. Furnace -> 4. Iron ingot -> 5. Iron pickaxe ->
 6. Bucket -> 7. Flint and steel -> 8. Water bucket -> 9. Diamond -> 10. Diamond pickaxe ->
 11. Obsidian -> 12. Nether -> 13. Blaze rod -> 14. Ender pearl / Eye -> 15. End / Dragon kill.
 
-- **Primary score:** Zero-death Mean Milestone Stage over the 256 unseen `t=0` seeds.
+- **Primary benchmark score (`score_0d`, 0 to 100):** **Time-Weighted Progress** across all 256
+  unseen `t=0` seeds over the fixed 24,000-tick (20 in-game minute) horizon:
+  `score_0d = (1 / (episodes * ticks * 15)) * sum_{e: !died} sum_{t=0..ticks-1} stage_0d(e, t) * 100`.
+  Every surviving seed contributes the fraction of the 15-stage ladder it held at each tick (deaths
+  zero out that seed's contribution). Zero arbitrary stage weights; naturally rewards deeper
+  milestones, zero-death reliability, and faster speedruns in one continuous 0 to 100 score that
+  never saturates even after a model kills the Ender Dragon (a faster Dragon kill holds stage 15
+  for more ticks).
+- **Supporting headline metrics:** Zero-death Peak Stage (`max_stage_0d`), Zero-death Mean Stage
+  (`mean_stage_0d`), Zero-death Survival Rate (`zero_death_episodes / 256`), per-stage clear counts
+  (`stage_counts_0d`), and fastest milestone ticks (`best_tick_0d`).
 - **Headline sparse gates:** Gate 1 (`>= 50%` Iron Ingot), Gate 2 (`>= 25%` Iron Pickaxe),
   Gate 3 (`>= 5%` Diamond), Gate 4 (`>= 1%` Nether), Gate 5 (`>= 1%` Dragon).
 

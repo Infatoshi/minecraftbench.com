@@ -206,6 +206,16 @@ int mcb_replay_run(const char *run_id, const char *seed_override, bool render_vi
     fmt(ybuf, sizeof ybuf, "world:\n  seed: %s\n  render_distance: 4\n", seed);
     write_file_all(wyaml, ybuf, strlen(ybuf));
 
+    char fdir[PATH_MAX], fflags[PATH_MAX + 64];
+    fmt(fdir, sizeof fdir, "%s/frames", work);
+    if (render_video) {
+        rm_rf(fdir);
+        mkdir_p(fdir);
+        fmt(fflags, sizeof fflags, "SET='client.graphics=fancy client.gamma=1.0' FRAMES='%s' EVERY=1 ARGS='--width 1280 --height 720'", fdir);
+    } else {
+        fflags[0] = '\0';
+    }
+
     char cmd[PATH_MAX * 6];
     fmt(cmd, sizeof cmd,
         "export JAVA_HOME=/usr/lib/jvm/java-8-openjdk-amd64 && export PATH=\"$JAVA_HOME/bin:$PATH\" && "
@@ -221,7 +231,7 @@ int mcb_replay_run(const char *run_id, const char *seed_override, bool render_vi
         "else "
         "  echo \"FAIL: Java vs C mismatch; see %s/rows.diff\" >&2; head -n 20 '%s/rows.diff' >&2; exit 1; "
         "fi",
-        oracle, seed, wyaml, script_p, jtape, render_video ? "FRAMES=1" : "", work,
+        oracle, seed, wyaml, script_p, jtape, fflags, work,
         eng, work, jtape, work,
         work, work,
         work, work, crows_p, crows_p, work,
@@ -231,9 +241,9 @@ int mcb_replay_run(const char *run_id, const char *seed_override, bool render_vi
     if (rc == 0 && render_video) {
         char vcmd[PATH_MAX * 3];
         fmt(vcmd, sizeof vcmd,
-            "ffmpeg -y -framerate 20 -pattern_type glob -i '%s/frame_*.png' "
-            "-vf scale=854:480:flags=neighbor -c:v libx264 -pix_fmt yuv420p '%s/replay.mp4' >/dev/null 2>&1",
-            jtape, work);
+            "ffmpeg -y -framerate 20 -pattern_type glob -i '%s/f_*.png' "
+            "-c:v libx264 -preset medium -crf 19 -pix_fmt yuv420p -movflags +faststart '%s/replay.mp4' >/dev/null 2>&1",
+            fdir, work);
         run_sh(vcmd, NULL, false);
     }
     return rc;

@@ -44,7 +44,9 @@ static int write_meta_json(const char *path, const char *run_id, const struct mo
     fprintf(fp, "  \"model\": "); json_write_escaped(fp, p->model); fprintf(fp, ",\n");
     fprintf(fp, "  \"effort\": "); json_write_escaped(fp, p->effort); fprintf(fp, ",\n");
     fprintf(fp, "  \"base_url\": "); json_write_escaped(fp, p->base_url); fprintf(fp, ",\n");
-    fprintf(fp, "  \"hardware_sku\": "); json_write_escaped(fp, MCB_HARDWARE_SKU); fprintf(fp, ",\n");
+    const char *sku = getenv("MCB_HARDWARE_SKU");
+    if (!sku || !*sku) sku = MCB_HARDWARE_SKU;
+    fprintf(fp, "  \"hardware_sku\": "); json_write_escaped(fp, sku); fprintf(fp, ",\n");
     fprintf(fp, "  \"budget_sec\": %d,\n", budget_sec);
     fprintf(fp, "  \"docker\": %s,\n", use_docker ? "true" : "false");
     fprintf(fp, "  \"host\": "); json_write_escaped(fp, host); fprintf(fp, ",\n");
@@ -150,6 +152,10 @@ int mcb_run_docker_prompt(const struct model_preset *p, const char *ws, const ch
             char tok[512] = "";
             if (mcb_load_secret("CLAUDE_CODE_OAUTH_TOKEN", tok, sizeof tok)) {
                 fprintf(efp, "CLAUDE_CODE_OAUTH_TOKEN=%s\n", tok);
+                char bu[512] = "";
+                if (mcb_load_secret("ANTHROPIC_BASE_URL", bu, sizeof bu)) {
+                    fprintf(efp, "ANTHROPIC_BASE_URL=%s\n", bu);
+                }
             } else {
                 char cred_s[PATH_MAX], cred_d[PATH_MAX];
                 fmt(cred_s, sizeof cred_s, "%s/.claude/.credentials.json", orig_home);

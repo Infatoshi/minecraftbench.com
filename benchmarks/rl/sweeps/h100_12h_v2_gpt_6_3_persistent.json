@@ -7,6 +7,9 @@
   "verdict": "clean",
   "wall_s": 16490,
   "budget_sec": 43200,
+  "agent_rc": 1,
+  "stop_kind": "filter_blocked",
+  "stop_reason": "OpenAI Daybreak cyber filter tripped at 4h 35m after inspecting /proc/<pid>/environ on its own build/bank server",
   "transcript_events": 7880,
   "eval": {
   "abi_version": 2,
@@ -18,6 +21,8 @@
   "ticks_per_episode": 24000,
   "wall_s": 2373.0299,
   "env_steps_per_s": 2589.10,
+  "score_0d": 10.437343,
+  "score_any": 18.896036,
   "mean_stage_0d": 2.207031,
   "mean_stage_any": 3.832031,
   "max_stage_0d": 10,

@@ -24,9 +24,9 @@
   {
     "slug": "opus",
     "harness": "claude",
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "effort": "high",
-    "display": "Claude Opus 5.5",
+    "display": "Claude Opus 5.6",
     "base_url": "",
     "api_key_env": "",
     "subagent_model": "",
@@ -35,9 +35,9 @@
   {
     "slug": "opus-max",
     "harness": "claude",
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "effort": "max",
-    "display": "Claude Opus 5.5",
+    "display": "Claude Opus 5.6",
     "base_url": "",
     "api_key_env": "",
     "subagent_model": "",

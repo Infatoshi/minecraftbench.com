@@ -89,7 +89,30 @@ When Elliot asks to benchmark a model on MinecraftBench (default effort `high`, 
 
 ## Site
 - `bun install && bun run dev`. Build check: `bun run build`. Push to master = deploy.
-- Homepage `/` renders `app/rl/page.tsx` (pixel-to-raw-input survival curve, runs table, and Excalidraw Gantt inspector).
+- Homepage `/` is an index of many runs, never one model's essay: a compact hero, one clickable tile per entry
+  in `MODELS` (`RunTile.tsx`), then one comparison section (`ComparisonSection.tsx`: score and wall clock rows,
+  then `HomeComparisonBoard.tsx`, one curve per model). A new model is one new entry in `MODELS`. After a
+  layout change, check it with 1 and 3+ entries in a scratch copy. Each run gets a scroll story at `app/runs/<slug>/page.tsx`,
+  built from a `RunStory` object (chapters, phases, trace marks, replays, accent) and the pieces in `RunStoryParts.tsx`. `/rl` redirects to `/`.
+- Site numbers, verbatim quotes and trace line numbers live in `app/_lib/benchmark-data.ts`. Clips stream from
+  `public/replays/` (gitignored) through `app/api/replay/[seed]/route.ts`, which redirects to Hugging Face
+  when the local file is missing (Vercel). Posters are tracked in `public/posters/`; images in
+  `public/replays/` do not deploy.
+- Guide arrows: `InkGuide` joins the `InkPoint` waypoints that share a `stroke` name and draws them with scroll.
+  Move an arrow by moving its points; hide points per breakpoint to reroute it.
+- Nothing floats over Minecraft footage: no pills, badges or circles on a video or thumbnail.
+
+## Model entries and X posts (permanent rule)
+Every model entry on the site (`ModelEntry` in `app/_lib/benchmark-data.ts`, rendered by `ModelName`)
+and every X post about a run must have:
+1. The model name with its effort in italics (`high`, `xhigh`, `max`, and so on): GPT-6.3 Astra *high*.
+2. A small muted mode hint such as `persistent`, only if the run used an extra mode. Most have none.
+3. One punchy one-line signature behavior hook that the trace supports. For GPT-6.3 Astra:
+   "Abandoned neural nets in the first 10 minutes."
+4. A live Hugging Face link to that run's trace file, verified (HTTP 200) before publishing.
+5. `score0d`: the eval JSON's `score_0d`, or `null` (renders "pending re-eval") until measured. Never estimate it.
+6. `stop`: wall seconds, budget seconds, `stop_kind` and reason from the sweep JSON. It draws the stop flag
+   next to the model name and on the 0h to 12h run clock. `completed` draws a green tick instead of a flag.
 
 ## Style
 No emojis, no em dashes. Minimal changes. UV only for Python. Tests/build must pass before done.
