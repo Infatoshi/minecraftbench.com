@@ -1,883 +1,511 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import {
-  ASTRA_STORY,
-  HF_DATASET_URL,
   NEON,
-  NEON_STORY,
   OPUS,
-  OPUS_STORY,
   RANKED,
   RUN,
   fmtHm,
-  fmtTicks,
+  type Checkpoint,
   type ModelEntry,
 } from "../_lib/benchmark-data"
+import { prefersReducedMotion } from "../_lib/use-in-view"
 import {
   BookIcon,
   DiamondIcon,
+  FlagIcon,
   FlintSteelIcon,
   IronPickIcon,
   MapIcon,
   ObsidianIcon,
+  TickIcon,
   WoodPickIcon,
 } from "./PixelIcons"
 
-type SlotId = 1 | 2 | 3
+/**
+ * The benchmark as one square card. Three views, one question each, and the
+ * header always names the denominator: score out of 100, worlds out of 256,
+ * run time out of 12 hours. Sizes follow the card itself (container queries),
+ * so it reads the same in a 360 px X post and on /card.
+ */
+type View = "score" | "worlds" | "runs"
 
-interface ClipOption {
-  id: string
-  label: string
-  src: string
-  poster: string
-  alt: string
-  proof: string
+const VIEWS: View[] = ["score", "worlds", "runs"]
+const WORLDS = RANKED[0].episodes
+
+const VIEW_META: Record<View, { label: string; measure: string }> = {
+  score: { label: "Score", measure: "Score out of 100" },
+  worlds: { label: "Worlds", measure: `Worlds out of ${WORLDS}, zero deaths` },
+  runs: { label: "Runs", measure: `Run time out of ${fmtHm(RANKED[0].stop.budgetSec)}` },
 }
 
-interface ModelPack {
-  slug: string
-  shortName: string
-  entry: ModelEntry
-  clips: ClipOption[]
-  defaultClipIndex: number
-  hwNote: string
-  hdrTexture: string
+const HDR_TEXTURE: Record<string, string> = {
+  [OPUS.href]: "/hdr/gold.png",
+  [NEON.href]: "/hdr/blue.png",
+  [RUN.href]: "/hdr/green.png",
 }
 
-function buildPacks(): ModelPack[] {
-  const storyByHref: Record<string, typeof OPUS_STORY> = {
-    [OPUS.href]: OPUS_STORY,
-    [NEON.href]: NEON_STORY,
-    [RUN.href]: ASTRA_STORY,
-  }
-  const shortByHref: Record<string, string> = {
-    [OPUS.href]: "Opus 5.6",
-    [NEON.href]: "Neon",
-    [RUN.href]: "Astra",
-  }
-  const hwByHref: Record<string, string> = {
-    [OPUS.href]: "11h 52m · H100 SXM5 · 1.3 MB LUTs (0 NN)",
-    [NEON.href]: "11h 50m · H100 PCIe · 17.9 MB CNNs",
-    [RUN.href]: "Stopped 4h 35m (Daybreak) · H100 PCIe · 0 B",
-  }
-  const hdrByHref: Record<string, string> = {
-    [OPUS.href]: "/hdr/gold.png",
-    [NEON.href]: "/hdr/blue.png",
-    [RUN.href]: "/hdr/green.png",
-  }
-
-  return RANKED.map((entry) => {
-    const slug = entry.href.replace(/^\/runs\//, "")
-    const story = storyByHref[entry.href]
-    const fullReplay = story?.replays.find((r) => r.id !== "reel")
-    const clips: ClipOption[] = entry.checkpoints.map((cp) => ({
-      id: cp.id,
-      label: cp.short,
-      src: cp.src,
-      poster: cp.poster,
-      alt: cp.alt,
-      proof: `Unseen ${cp.world} · ${cp.label} at ${fmtTicks(cp.worldTick)} · Vanilla Java 1.7.10`,
-    }))
-    if (fullReplay) {
-      clips.push({
-        id: "full-20x",
-        label: "20x Full",
-        src: fullReplay.src,
-        poster: fullReplay.poster,
-        alt: `${entry.model} full Vanilla Java 1.7.10 replay at 20x speed`,
-        proof: `${fullReplay.label} · ${fullReplay.proof}`,
-      })
-    }
-    return {
-      slug,
-      shortName: shortByHref[entry.href] ?? entry.model,
-      entry,
-      clips,
-      defaultClipIndex: Math.max(0, entry.checkpoints.length - 1),
-      hwNote: hwByHref[entry.href] ?? `${fmtHm(entry.stop.wallSec)} · ${entry.weights}`,
-      hdrTexture: hdrByHref[entry.href] ?? "/hdr/gold.png",
-    }
-  })
+/** From hardware_sku in each run's sweep JSON. Opus did not run on the official PCIe card. */
+const HARDWARE: Record<string, string> = {
+  [OPUS.href]: "H100 SXM5",
+  [NEON.href]: "H100 PCIe",
+  [RUN.href]: "H100 PCIe",
 }
 
-const PACKS = buildPacks()
+type Icon = typeof WoodPickIcon
 
-const STAIRCASE_STAGES = [
-  { key: "Wood Pick", label: "Wood", Icon: WoodPickIcon },
-  { key: "Iron Pick", label: "Iron", Icon: IronPickIcon },
-  { key: "Diamond", label: "Diamond", Icon: DiamondIcon },
-  { key: "Obsidian", label: "Obsidian", Icon: ObsidianIcon },
-] as const
+/** Stage names as they appear in ModelEntry.stages. Every clip's milestone is one of these. */
+const MILESTONES: { stage: string; Icon: Icon }[] = [
+  { stage: "Wood Pick", Icon: WoodPickIcon },
+  { stage: "Iron Pick", Icon: IronPickIcon },
+  { stage: "Flint & Steel", Icon: FlintSteelIcon },
+  { stage: "Diamond", Icon: DiamondIcon },
+  { stage: "Obsidian", Icon: ObsidianIcon },
+]
 
-const SOLO_STAGES = [
-  { key: "Wood Pick", label: "Wood", Icon: WoodPickIcon },
-  { key: "Iron Pick", label: "Iron", Icon: IronPickIcon },
-  { key: "Flint & Steel", label: "Flint", Icon: FlintSteelIcon },
-  { key: "Diamond", label: "Diamond", Icon: DiamondIcon },
-  { key: "Obsidian", label: "Obsidian", Icon: ObsidianIcon },
-] as const
-
-function stageWorlds(entry: ModelEntry, stageName: string): number {
-  return entry.stages.find((s) => s.name === stageName)?.worlds ?? 0
+const CLIP_ICON: Record<string, Icon> = {
+  trees: WoodPickIcon,
+  iron: IronPickIcon,
+  flint: FlintSteelIcon,
+  diamonds: DiamondIcon,
+  obsidian: ObsidianIcon,
 }
 
-function stageTick(entry: ModelEntry, stageName: string): number | null {
-  return entry.stages.find((s) => s.name === stageName)?.bestTick ?? null
-}
+const wasStopped = (e: ModelEntry) => e.stop.kind !== "completed"
+const lastClip = (e: ModelEntry) => e.checkpoints.length - 1
+const worldsAt = (e: ModelEntry, stage: string) => e.stages.find((s) => s.name === stage)?.worlds ?? 0
 
-function SlotOneItemIcon({ slug, className }: { slug: string; className?: string }) {
-  if (slug === "claude-opus-5.6") return <DiamondIcon className={className} />
-  if (slug === "gemini-4-neon") return <FlintSteelIcon className={className} />
-  return <ObsidianIcon className={className} />
-}
-
-function HdrSwatch({
-  hdrOn,
-  hdrSrc,
-  sdrColor,
+/** A flat color that turns into its BT.2020 HLG twin on screens with the headroom for it. */
+function Fill({
+  color,
+  hdr,
   className = "",
+  style,
 }: {
-  hdrOn: boolean
-  hdrSrc: string
-  sdrColor: string
+  color: string
+  hdr?: string
   className?: string
+  style?: CSSProperties
 }) {
   return (
     <span
-      className={`relative block overflow-hidden ${className}`}
-      style={{ backgroundColor: sdrColor }}
       aria-hidden="true"
+      className={`relative block overflow-hidden ${className}`}
+      style={{ backgroundColor: color, ...style }}
     >
-      {hdrOn && (
-        <img
-          src={hdrSrc}
-          alt=""
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 h-full w-full object-fill"
-        />
-      )}
+      {hdr && <img src={hdr} alt="" className="hdr-only absolute inset-0 h-full w-full object-fill" />}
     </span>
   )
 }
 
-export function NextSlotPlayer({
-  initialSlug,
-  initialSlot = 1,
-}: {
-  initialSlug?: string
-  initialSlot?: SlotId
-}) {
-  const initialIndex = useMemo(() => {
-    if (!initialSlug) return 0
-    const idx = PACKS.findIndex((p) => p.slug === initialSlug)
-    return idx >= 0 ? idx : 0
-  }, [initialSlug])
-
-  const [slot, setSlot] = useState<SlotId>(initialSlot)
-  const [modelIdx, setModelIdx] = useState<number>(initialIndex)
-  const [clipByModel, setClipByModel] = useState<number[]>(() =>
-    PACKS.map((p) => p.defaultClipIndex),
+function Swatch({ entry }: { entry: ModelEntry }) {
+  return (
+    <Fill
+      color={entry.color}
+      hdr={HDR_TEXTURE[entry.href]}
+      className="h-2.5 w-2.5 shrink-0 @min-[440px]:h-3 @min-[440px]:w-3"
+    />
   )
-  const [resultsView, setResultsView] = useState<"all" | string>(initialSlug ?? "all")
-  const [selectedStage, setSelectedStage] = useState<string | null>(null)
+}
+
+function Name({ entry }: { entry: ModelEntry }) {
+  return (
+    <span className="whitespace-nowrap font-medium text-white">
+      {entry.model} <em className="font-normal text-zinc-300">{entry.effort}</em>
+      {entry.mode && <span className="ml-1.5 text-[0.82em] font-normal text-zinc-400">{entry.mode}</span>}
+    </span>
+  )
+}
+
+/** Only runs that were cut short carry one, so it reads as the exception it is. */
+function StopNote({ entry, children }: { entry: ModelEntry; children: ReactNode }) {
+  if (!wasStopped(entry)) return null
+  return (
+    <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-[10px] text-rose @min-[440px]:text-xs">
+      <FlagIcon className="h-2 w-2 @min-[440px]:h-2.5 @min-[440px]:w-2.5" />
+      <span>{children}</span>
+    </span>
+  )
+}
+
+function ScoreView({ model, onModel }: { model: number; onModel: (i: number) => void }) {
+  const entry = RANKED[model]
+  const [clipIdx, setClipIdx] = useState(lastClip(entry))
   const [progress, setProgress] = useState(0)
-  const [paused, setPaused] = useState(false)
-  const [hdrOn, setHdrOn] = useState(true)
-  const videoRef = useRef<HTMLVideoElement | null>(null)
+  const [playing, setPlaying] = useState(false)
+  const video = useRef<HTMLVideoElement | null>(null)
+  /** Until the visitor picks something, reduced motion keeps the poster up. */
+  const asked = useRef(false)
+  const clip: Checkpoint = entry.checkpoints[clipIdx] ?? entry.checkpoints[0]
 
-  // Auto-detect HDR display headroom on mount; keep HDR enabled on XDR / OLED displays
   useEffect(() => {
-    if (typeof window === "undefined" || !window.matchMedia) return
-    const mq = window.matchMedia("(dynamic-range: high)")
-    setHdrOn(mq.matches)
-    const onChange = (e: MediaQueryListEvent) => setHdrOn(e.matches)
-    mq.addEventListener?.("change", onChange)
-    return () => mq.removeEventListener?.("change", onChange)
-  }, [])
-
-  const activePack = PACKS[modelIdx] ?? PACKS[0]
-  const activeClipIdx = clipByModel[modelIdx] ?? activePack.defaultClipIndex
-  const activeClip = activePack.clips[activeClipIdx] ?? activePack.clips[0]
-
-  const selectModel = useCallback((idx: number) => {
-    setModelIdx(idx)
-    setProgress(0)
-    setPaused(false)
-  }, [])
-
-  const selectClip = useCallback(
-    (cIdx: number) => {
-      setClipByModel((prev) => {
-        const next = [...prev]
-        next[modelIdx] = cIdx
-        return next
-      })
-      setProgress(0)
-      setPaused(false)
-    },
-    [modelIdx],
-  )
-
-  // Keyboard navigation: 1, 2, 3 or Left/Right switch hotbar slots; h toggles HDR
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.metaKey || e.ctrlKey || e.altKey) return
-      if (e.key === "1") setSlot(1)
-      else if (e.key === "2") setSlot(2)
-      else if (e.key === "3") setSlot(3)
-      else if (e.key === "h" || e.key === "H") setHdrOn((v) => !v)
-      else if (e.key === "ArrowRight") setSlot((s) => (s === 3 ? 1 : ((s + 1) as SlotId)))
-      else if (e.key === "ArrowLeft") setSlot((s) => (s === 1 ? 3 : ((s - 1) as SlotId)))
-    }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  }, [])
-
-  // Auto-play active video cleanly when switching clips, HDR mode, or returning to Slot 1
-  useEffect(() => {
-    if (slot !== 1) return
-    const v = videoRef.current
-    if (!v) return
+    const v = video.current
+    if (!v || (!asked.current && prefersReducedMotion())) return
     v.muted = true
-    setProgress(0)
-    const p = v.play()
-    if (p) {
-      p.then(() => setPaused(false)).catch(() => setPaused(true))
-    }
-  }, [slot, activeClip.src, hdrOn])
+    v.play().catch(() => {})
+  }, [clip.src])
 
-  function togglePlay() {
-    const v = videoRef.current
+  function restart() {
+    const v = video.current
     if (!v) return
-    if (v.paused) {
-      v.play()
-        .then(() => setPaused(false))
-        .catch(() => {})
-    } else {
-      v.pause()
-      setPaused(true)
-    }
+    v.currentTime = 0
+    v.play().catch(() => {})
   }
 
-  const soloPack =
-    resultsView === "all" ? null : PACKS.find((p) => p.slug === resultsView) ?? activePack
+  function show(m: number, c: number) {
+    setProgress(0)
+    if (m === model && c === clipIdx) return restart()
+    setClipIdx(c)
+    if (m !== model) onModel(m)
+  }
+
+  function pick(m: number, c: number) {
+    asked.current = true
+    show(m, c)
+  }
+
+  function toggle() {
+    const v = video.current
+    if (!v) return
+    asked.current = true
+    if (v.paused) v.play().catch(() => {})
+    else v.pause()
+  }
 
   return (
-    <div className="mc-dirt flex h-full w-full flex-col justify-between overflow-hidden select-none text-white">
-      {/* TOP BAR */}
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] bg-black/45 px-2 py-1.5 min-[420px]:px-2.5 min-[420px]:py-2">
-        {slot === 1 && (
-          <div className="flex w-full items-center justify-between gap-1.5" role="tablist" aria-label="Model clips">
-            {PACKS.map((p, idx) => {
-              const active = idx === modelIdx
-              return (
-                <button
-                  key={p.slug}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => selectModel(idx)}
-                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-[3px] border px-1.5 py-1 text-[11px] font-medium transition-colors ${
-                    active
-                      ? "border-white/55 bg-white/[0.13] text-white"
-                      : "border-white/[0.08] bg-black/35 text-zinc-400 hover:border-white/25 hover:text-zinc-200"
-                  }`}
-                >
-                  <HdrSwatch
-                    hdrOn={hdrOn}
-                    hdrSrc={p.hdrTexture}
-                    sdrColor={p.entry.color}
-                    className="h-2 w-2 shrink-0"
-                  />
-                  <span className="truncate font-pixel text-[10px] tracking-tight">{p.shortName}</span>
-                  <span className="hidden font-mono text-[10px] text-zinc-300 min-[400px]:inline">
-                    {p.entry.score0d?.toFixed(2)}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-        )}
+    <div className="flex min-h-0 flex-1 flex-col">
+      {/* Nothing sits on the footage. The labelled play control is in the bar under it. */}
+      <video
+        key={clip.src}
+        ref={video}
+        poster={clip.poster}
+        muted
+        playsInline
+        preload="auto"
+        aria-label={clip.alt}
+        onClick={toggle}
+        onTimeUpdate={(e) => {
+          const v = e.currentTarget
+          if (v.duration) setProgress(v.currentTime / v.duration)
+        }}
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => show(model, (clipIdx + 1) % entry.checkpoints.length)}
+        className="block aspect-video w-full shrink-0 cursor-pointer bg-black object-cover"
+      >
+        <source
+          src={`${clip.src}?hdr=1`}
+          type='video/mp4; codecs="hvc1.2.4.L120.90"'
+          media="(dynamic-range: high)"
+        />
+        <source src={clip.src} type="video/mp4" />
+      </video>
 
-        {slot === 2 && (
-          <div className="flex w-full items-center justify-between gap-1.5">
-            <span className="font-pixel text-[10px] uppercase tracking-wide text-zinc-300">
-              256 Worlds
-            </span>
-            <div className="flex items-center gap-1" role="tablist" aria-label="Results filter">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={resultsView === "all"}
-                onClick={() => {
-                  setResultsView("all")
-                  setSelectedStage(null)
-                }}
-                className={`rounded-[3px] border px-2 py-0.5 font-pixel text-[10px] transition-colors ${
-                  resultsView === "all"
-                    ? "border-white/60 bg-white/15 text-white"
-                    : "border-white/10 bg-black/40 text-zinc-400 hover:text-zinc-200"
-                }`}
-              >
-                All 3
-              </button>
-              {PACKS.map((p) => {
-                const active = resultsView === p.slug
-                return (
-                  <button
-                    key={p.slug}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => {
-                      setResultsView(p.slug)
-                      setSelectedStage(null)
-                    }}
-                    className={`flex items-center gap-1 rounded-[3px] border px-1.5 py-0.5 font-pixel text-[10px] transition-colors ${
-                      active
-                        ? "border-white/60 bg-white/15 text-white"
-                        : "border-white/10 bg-black/40 text-zinc-400 hover:text-zinc-200"
-                    }`}
-                  >
-                    <HdrSwatch
-                      hdrOn={hdrOn}
-                      hdrSrc={p.hdrTexture}
-                      sdrColor={p.entry.color}
-                      className="h-1.5 w-1.5 shrink-0"
-                    />
-                    <span>{p.shortName.split(" ")[0]}</span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-        )}
-
-        {slot === 3 && (
-          <div className="flex w-full items-center justify-between gap-2">
-            <span className="font-pixel text-[11px] uppercase tracking-wide text-white">
-              Receipts &amp; Traces
-            </span>
-            <span className="font-mono text-[10px] text-zinc-400">12h H100 · Vanilla 1.7.10</span>
-          </div>
-        )}
-      </header>
-
-      {/* MAIN STAGE */}
-      <div className="flex min-h-0 flex-1 flex-col justify-center overflow-hidden px-2 py-1.5 min-[420px]:px-2.5 min-[420px]:py-2">
-        {/* SLOT 1: VANILLA JAVA 1.7.10 CLIPS (10-BIT BT.2020 HLG HDR + SDR FALLBACK, ZERO OVERLAYS) */}
-        {slot === 1 && (
-          <div className="flex flex-col gap-1.5 min-[420px]:gap-2">
-            <div className="relative w-full overflow-hidden border-2 border-[#3c342d] bg-black shadow-[0_4px_16px_rgb(0_0_0/0.65)]">
-              <div className="relative aspect-video w-full bg-black">
-                <video
-                  key={`${activeClip.src}:${hdrOn ? "hdr" : "sdr"}`}
-                  ref={videoRef}
-                  poster={activeClip.poster}
-                  muted
-                  autoPlay
-                  loop
-                  playsInline
-                  preload="auto"
-                  aria-label={activeClip.alt}
-                  onTimeUpdate={(e) => {
-                    const v = e.currentTarget
-                    if (v.duration && Number.isFinite(v.duration)) {
-                      setProgress(Math.min(1, v.currentTime / v.duration))
-                    }
-                  }}
-                  onPlay={() => setPaused(false)}
-                  onPause={() => setPaused(true)}
-                  className="h-full w-full object-cover"
-                >
-                  {hdrOn && (
-                    <source
-                      src={`${activeClip.src}?hdr=1`}
-                      type='video/mp4; codecs="hvc1.2.4.L120.90"'
-                    />
-                  )}
-                  <source src={activeClip.src} type="video/mp4" />
-                </video>
-                <button
-                  type="button"
-                  onClick={togglePlay}
-                  aria-label={paused ? `Play ${activeClip.label}` : `Pause ${activeClip.label}`}
-                  className="absolute inset-0 flex items-center justify-center"
-                >
-                  {paused && (
-                    <svg
-                      viewBox="0 0 16 16"
-                      fill="currentColor"
-                      aria-hidden="true"
-                      className="h-12 w-12 text-white drop-shadow-[0_2px_10px_rgb(0_0_0/0.9)]"
-                    >
-                      <path d="M5 3l8 5-8 5z" />
-                    </svg>
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {/* Minecraft Experience Progress Bar directly below the video (cICP HLG HDR glow!) */}
-            <div
-              className="relative h-[6px] w-full overflow-hidden border border-black bg-[#1b2217] min-[420px]:h-[7px]"
-              aria-hidden="true"
-            >
-              <div
-                className="relative h-full overflow-hidden bg-[#78e835] shadow-[inset_0_-2px_0_#3e8e14] transition-[width] duration-100"
-                style={{ width: `${Math.round(progress * 100)}%` }}
-              >
-                {hdrOn && (
-                  <img
-                    src="/hdr/xp.png"
-                    alt=""
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 h-full w-full object-fill"
-                  />
-                )}
-              </div>
-              <div
-                className="pointer-events-none absolute inset-0 opacity-45"
-                style={{
-                  backgroundImage:
-                    "repeating-linear-gradient(90deg, transparent 0, transparent calc(100%/18 - 1px), #000 calc(100%/18 - 1px), #000 calc(100%/18))",
-                }}
-              />
-            </div>
-
-            {/* Stage clip switcher + clean caption */}
-            <div className="flex items-center justify-between gap-1.5">
-              <div className="flex flex-nowrap items-center gap-1 overflow-x-auto">
-                {activePack.clips.map((c, cIdx) => {
-                  const isCurrent = cIdx === activeClipIdx
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => selectClip(cIdx)}
-                      className={`shrink-0 rounded-[3px] border px-1.5 py-0.5 font-pixel text-[9px] transition-colors min-[420px]:px-2 min-[420px]:text-[10px] ${
-                        isCurrent
-                          ? "border-white/70 bg-white/15 text-white"
-                          : "border-white/10 bg-black/45 text-zinc-400 hover:border-white/30 hover:text-zinc-200"
-                      }`}
-                    >
-                      {c.label}
-                    </button>
-                  )
-                })}
-              </div>
-              <span className="hidden shrink-0 font-mono text-[10px] text-zinc-400 min-[420px]:inline">
-                {activePack.entry.model}{" "}
-                <em className="italic text-zinc-300">{activePack.entry.effort}</em>
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between gap-2 text-[10px] leading-tight text-zinc-300 min-[420px]:text-[11px]">
-              <span className="truncate">{activeClip.proof}</span>
-              {activePack.entry.stop.kind === "filter_blocked" && (
-                <span className="shrink-0 font-pixel text-[9px] text-rose">
-                  4h 35m Daybreak
-                </span>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* SLOT 2: NEXT SLOT STAIRCASE RESULTS (HDR GLOWING BARS!) */}
-        {slot === 2 && resultsView === "all" && (
-          <div className="flex h-full flex-col justify-between gap-1 py-0.5 min-[420px]:gap-1.5">
-            {/* Scoreboard */}
-            <div className="flex flex-col gap-0.5 min-[420px]:gap-1">
-              {PACKS.map((p) => (
-                <button
-                  key={p.slug}
-                  type="button"
-                  onClick={() => {
-                    setResultsView(p.slug)
-                    setSelectedStage(null)
-                  }}
-                  className="group flex w-full items-baseline justify-between rounded-[3px] px-1 py-0.5 text-left transition-colors hover:bg-white/[0.07] min-[420px]:px-1.5"
-                >
-                  <span className="flex min-w-0 items-center gap-1.5 min-[420px]:gap-2">
-                    <HdrSwatch
-                      hdrOn={hdrOn}
-                      hdrSrc={p.hdrTexture}
-                      sdrColor={p.entry.color}
-                      className="h-2.5 w-2.5 shrink-0 border border-black/50 min-[420px]:h-3 min-[420px]:w-3"
-                    />
-                    <span className="truncate font-pixel text-[11px] text-white group-hover:underline min-[420px]:text-[13px]">
-                      {p.entry.model}
-                    </span>
-                    <em className="shrink-0 font-mono text-[10px] italic text-zinc-400 min-[420px]:text-[11px]">
-                      {p.entry.effort}
-                    </em>
-                    {p.entry.mode && (
-                      <span className="hidden shrink-0 font-mono text-[10px] text-zinc-500 min-[430px]:inline">
-                        {p.entry.mode}
-                      </span>
-                    )}
-                  </span>
-                  <span className="shrink-0 font-pixel text-[14px] leading-none tracking-tight text-white min-[420px]:text-[17px]">
-                    {p.entry.score0d?.toFixed(2)}
-                  </span>
-                </button>
-              ))}
-              <p className="px-1 font-pixel text-[9px] text-rose min-[420px]:px-1.5 min-[420px]:text-[10px]">
-                Astra stopped at 4h 35m / 12h by Daybreak
-              </p>
-            </div>
-
-            {/* Grouped 3-Model Staircase */}
-            <div className="grid grid-cols-4 items-end gap-2 px-0.5 pt-0.5 min-[420px]:gap-2.5 min-[420px]:px-1 min-[420px]:pt-1">
-              {STAIRCASE_STAGES.map(({ key, label, Icon }) => {
-                const counts = PACKS.map((p) => stageWorlds(p.entry, key))
-                const top = Math.max(...counts)
-                const isSelected = selectedStage === key
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setSelectedStage(isSelected ? null : key)}
-                    className={`flex flex-col items-center rounded-[3px] px-0.5 py-0.5 transition-colors min-[420px]:px-1 min-[420px]:py-1 ${
-                      isSelected ? "bg-white/[0.09] ring-1 ring-white/30" : "hover:bg-white/[0.05]"
-                    }`}
-                  >
-                    <span className="mb-0.5 font-pixel text-[10px] leading-none text-white min-[420px]:mb-1 min-[420px]:text-[12px]">
-                      {top}
-                    </span>
-                    <div className="flex h-[68px] w-full items-end justify-center gap-[2px] border-b border-white/15 pb-[1px] min-[420px]:h-[108px] min-[420px]:gap-[3px]">
-                      {PACKS.map((p, idx) => {
-                        const c = counts[idx]
-                        const pct = c === 0 ? 0 : Math.max(4, Math.round((c / 172) * 100))
-                        return (
-                          <div
-                            key={p.slug}
-                            title={`${p.shortName}: ${c}/256`}
-                            className="relative w-1/3 overflow-hidden transition-all"
-                            style={{
-                              height: `${pct}%`,
-                              backgroundColor: p.entry.color,
-                              boxShadow: c > 0 ? "inset 0 2px 0 rgb(255 255 255 / 0.25)" : undefined,
-                            }}
-                          >
-                            {hdrOn && c > 0 && (
-                              <img
-                                src={p.hdrTexture}
-                                alt=""
-                                aria-hidden="true"
-                                className="pointer-events-none absolute inset-0 h-full w-full object-fill"
-                              />
-                            )}
-                          </div>
-                        )
-                      })}
-                    </div>
-                    <Icon className="mt-1 h-4 w-4 min-[420px]:mt-1.5 min-[420px]:h-5 min-[420px]:w-5" />
-                    <span className="mt-0.5 font-pixel text-[8px] text-zinc-200 min-[420px]:text-[10px]">{label}</span>
-                  </button>
-                )
-              })}
-            </div>
-
-            {/* Sub-caption / interactive breakdown */}
-            <p className="truncate text-center font-mono text-[9px] text-zinc-400 min-[420px]:text-[10px]">
-              {selectedStage
-                ? `${selectedStage}: ${PACKS.map((p) => `${p.shortName} ${stageWorlds(p.entry, selectedStage)}`).join(" · ")} / 256`
-                : "Worlds out of 256, zero deaths · tap a bar or model"}
-            </p>
-          </div>
-        )}
-
-        {/* SLOT 2: SOLO MODEL STAIRCASE + 12H CLOCK */}
-        {slot === 2 && soloPack && (
-          <div className="flex h-full flex-col justify-between gap-1.5 py-0.5 min-[420px]:gap-2">
-            <div className="flex items-baseline justify-between gap-2 px-1">
-              <div className="min-w-0">
-                <div className="flex items-baseline gap-1.5">
-                  <span className="truncate font-pixel text-[12px] text-white min-[420px]:text-[14px]">
-                    {soloPack.entry.model}
-                  </span>
-                  <em className="shrink-0 font-mono text-[10px] italic text-zinc-400 min-[420px]:text-[11px]">
-                    {soloPack.entry.effort}
-                  </em>
-                  {soloPack.entry.mode && (
-                    <span className="hidden font-mono text-[10px] text-zinc-500 min-[420px]:inline">
-                      {soloPack.entry.mode}
-                    </span>
-                  )}
-                </div>
-                <p className="mt-0.5 line-clamp-2 text-[10px] text-zinc-300 min-[420px]:text-[11px]">
-                  {soloPack.entry.hook}
-                </p>
-              </div>
-              <div className="shrink-0 text-right">
-                <span
-                  className="font-pixel text-[20px] leading-none min-[420px]:text-[24px]"
-                  style={{ color: soloPack.entry.color }}
-                >
-                  {soloPack.entry.score0d?.toFixed(2)}
-                </span>
-                <span className="font-pixel text-[10px] text-zinc-400 min-[420px]:text-[11px]">/100</span>
-              </div>
-            </div>
-
-            {/* 5-Stage Solo Staircase */}
-            <div className="grid grid-cols-5 items-end gap-1.5 px-1">
-              {SOLO_STAGES.map(({ key, label, Icon }) => {
-                const count = stageWorlds(soloPack.entry, key)
-                const tick = stageTick(soloPack.entry, key)
-                const pct = count === 0 ? 0 : Math.max(5, Math.round((count / 172) * 100))
-                return (
-                  <div
-                    key={key}
-                    title={tick ? `${count}/256 · fastest ${fmtTicks(tick)}` : `${count}/256`}
-                    className="flex flex-col items-center"
-                  >
-                    <Icon className="mb-0.5 h-3.5 w-3.5 min-[420px]:h-4 min-[420px]:w-4" />
-                    <span className="mb-0.5 font-pixel text-[10px] leading-none text-white min-[420px]:mb-1 min-[420px]:text-[11px]">
-                      {count}
-                    </span>
-                    <div className="flex h-[58px] w-full items-end border-b border-white/15 pb-[1px] min-[420px]:h-[90px]">
-                      <div
-                        className="relative w-full overflow-hidden"
-                        style={{
-                          height: `${pct}%`,
-                          backgroundColor: soloPack.entry.color,
-                          boxShadow: count > 0 ? "inset 0 2px 0 rgb(255 255 255 / 0.28)" : undefined,
-                        }}
-                      >
-                        {hdrOn && count > 0 && (
-                          <img
-                            src={soloPack.hdrTexture}
-                            alt=""
-                            aria-hidden="true"
-                            className="pointer-events-none absolute inset-0 h-full w-full object-fill"
-                          />
-                        )}
-                      </div>
-                    </div>
-                    <span className="mt-1 font-pixel text-[8px] text-zinc-300 min-[420px]:text-[9px]">{label}</span>
-                  </div>
-                )
-              })}
-            </div>
-
-            {/* 12h Wall Clock + Survival */}
-            <div className="space-y-1 rounded-[3px] border border-white/[0.08] bg-black/40 px-2 py-1 min-[420px]:px-2.5 min-[420px]:py-1.5">
-              <div className="flex items-center justify-between gap-2 text-[9px] min-[420px]:text-[10px]">
-                <span
-                  className={
-                    soloPack.entry.stop.kind === "filter_blocked"
-                      ? "truncate font-pixel text-rose"
-                      : "truncate font-pixel text-zinc-200"
-                  }
-                >
-                  {soloPack.entry.stop.label}
-                  {soloPack.entry.stop.kind === "filter_blocked" ? " · Daybreak" : ""}
-                </span>
-                <span className="shrink-0 font-mono text-zinc-400">
-                  {soloPack.entry.zeroDeath}/256 alive · p50 {soloPack.entry.p50Ms.toFixed(1)} ms
-                </span>
-              </div>
-              <div className="relative h-1.5 w-full overflow-hidden bg-zinc-900 min-[420px]:h-2">
-                <div
-                  className="relative h-full overflow-hidden"
-                  style={{
-                    width: `${Math.min(100, (soloPack.entry.stop.wallSec / soloPack.entry.stop.budgetSec) * 100)}%`,
-                    backgroundColor:
-                      soloPack.entry.stop.kind === "filter_blocked"
-                        ? "#fb7185"
-                        : soloPack.entry.color,
-                  }}
-                >
-                  {hdrOn && (
-                    <img
-                      src={
-                        soloPack.entry.stop.kind === "filter_blocked"
-                          ? "/hdr/rose.png"
-                          : soloPack.hdrTexture
-                      }
-                      alt=""
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 h-full w-full object-fill"
-                    />
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* SLOT 3: TRACES & RECEIPTS */}
-        {slot === 3 && (
-          <div className="flex h-full flex-col justify-between gap-1.5 py-0.5 min-[420px]:gap-2">
-            <div className="flex flex-col gap-1.5 min-[420px]:gap-2">
-              {PACKS.map((p) => (
-                <div
-                  key={p.slug}
-                  className="rounded-[3px] border border-white/[0.1] bg-black/50 px-2 py-1.5 min-[420px]:px-2.5 min-[420px]:py-2"
-                >
-                  <div className="flex items-center justify-between gap-1.5 min-[420px]:gap-2">
-                    <div className="flex min-w-0 items-center gap-1.5">
-                      <HdrSwatch
-                        hdrOn={hdrOn}
-                        hdrSrc={p.hdrTexture}
-                        sdrColor={p.entry.color}
-                        className="h-2 w-2 shrink-0 min-[420px]:h-2.5 min-[420px]:w-2.5"
-                      />
-                      <span className="truncate font-pixel text-[10px] text-white min-[420px]:text-[11px]">
-                        {p.entry.model}
-                      </span>
-                      <em className="hidden shrink-0 font-mono text-[10px] italic text-zinc-400 min-[390px]:inline">
-                        {p.entry.effort}
-                      </em>
-                      <span className="shrink-0 font-pixel text-[10px] text-zinc-200 min-[420px]:text-[11px]">
-                        {p.entry.score0d?.toFixed(2)}
-                      </span>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1 min-[420px]:gap-1.5">
-                      <a
-                        href={p.entry.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="rounded-[2px] border border-white/15 bg-white/[0.08] px-1.5 py-0.5 font-pixel text-[8px] text-white hover:bg-white/20 min-[420px]:text-[9px]"
-                      >
-                        Run ↗
-                      </a>
-                      <a
-                        href={p.entry.traceUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="rounded-[2px] border border-[#ffd21e]/35 bg-[#ffd21e]/10 px-1.5 py-0.5 font-pixel text-[8px] text-[#ffd21e] hover:bg-[#ffd21e]/20 min-[420px]:text-[9px]"
-                      >
-                        Trace ↗
-                      </a>
-                    </div>
-                  </div>
-                  <p className="mt-0.5 truncate text-[10px] text-zinc-300 min-[420px]:mt-1 min-[420px]:text-[11px]">
-                    {p.entry.hook}
-                  </p>
-                  <p
-                    className={`mt-0.5 truncate font-mono text-[9px] min-[420px]:text-[10px] ${
-                      p.entry.stop.kind === "filter_blocked" ? "text-rose" : "text-zinc-400"
-                    }`}
-                  >
-                    {p.hwNote}
-                  </p>
-                </div>
-              ))}
-            </div>
-
-            <div className="flex items-center justify-between gap-2 px-0.5 text-[9px] text-zinc-400 min-[420px]:text-[10px]">
-              <span className="truncate">Bit-exact Vanilla Java 1.7.10 reruns (0 mismatches).</span>
-              <a
-                href={HF_DATASET_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="shrink-0 font-mono text-[#ffd21e] hover:underline"
-              >
-                HF Dataset ↗
-              </a>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* BOTTOM DOCK: 3-SLOT MINECRAFT HOTBAR + LIVE HDR/SDR TOGGLE */}
-      <footer className="relative flex shrink-0 items-center justify-center border-t border-white/[0.08] bg-black/55 px-2 py-1.5 min-[420px]:px-2.5 min-[420px]:py-2">
+      {/* The clip timeline is the experience bar: one length per milestone. */}
+      <div className="flex shrink-0 items-stretch bg-black/50 pr-3 @min-[440px]:pr-4">
         <button
           type="button"
-          onClick={() => setHdrOn((v) => !v)}
-          title="Toggle BT.2020 HLG HDR highlights (press H)"
-          aria-pressed={hdrOn}
-          className={`absolute left-2 bottom-2 flex items-center gap-1 rounded-[3px] border px-1.5 py-0.5 font-pixel text-[8px] transition-colors min-[420px]:left-2.5 min-[420px]:text-[9px] ${
-            hdrOn
-              ? "border-[#38f3ff]/60 bg-[#38f3ff]/10 text-white"
-              : "border-white/15 bg-black/50 text-zinc-500 hover:text-zinc-300"
-          }`}
+          onClick={toggle}
+          aria-label={playing ? "Pause clip" : "Play clip"}
+          className="flex w-9 shrink-0 items-center justify-center text-zinc-300 hover:text-white @min-[440px]:w-11"
         >
-          <HdrSwatch
-            hdrOn={hdrOn}
-            hdrSrc="/hdr/cyan.png"
-            sdrColor={hdrOn ? "#38f3ff" : "#52525b"}
-            className="h-1.5 w-1.5 shrink-0"
-          />
-          <span>{hdrOn ? "HDR" : "SDR"}</span>
+          <svg
+            viewBox="0 0 12 12"
+            fill="currentColor"
+            aria-hidden="true"
+            className="h-3 w-3 @min-[440px]:h-3.5 @min-[440px]:w-3.5"
+          >
+            <path d={playing ? "M2 1h3v10H2zM7 1h3v10H7z" : "M2.5 .8 11 6l-8.5 5.2z"} />
+          </svg>
         </button>
-
-        <div className="flex items-center gap-1" role="tablist" aria-label="Next Slot navigation">
-          {(
-            [
-              { id: 1 as const, label: "Clips" },
-              { id: 2 as const, label: "Results" },
-              { id: 3 as const, label: "Traces" },
-            ] as const
-          ).map(({ id, label }) => {
-            const active = slot === id
+        <div className="grid flex-1 grid-cols-3 gap-1">
+          {entry.checkpoints.map((c, i) => {
+            const ClipIcon = CLIP_ICON[c.id] ?? DiamondIcon
+            const on = i === clipIdx
+            const share = on ? progress : i < clipIdx ? 1 : 0
             return (
               <button
-                key={id}
+                key={c.id}
                 type="button"
-                role="tab"
-                aria-selected={active}
-                aria-label={`Slot ${id}: ${label}`}
-                onClick={() => setSlot(id)}
-                className="group flex flex-col items-center gap-0.5 focus-visible:outline-none"
+                aria-pressed={on}
+                aria-label={`Play clip: ${c.label}`}
+                onClick={() => pick(model, i)}
+                className={`flex min-w-0 flex-col gap-1 pb-1 pt-1.5 text-left transition-colors @min-[440px]:gap-1.5 @min-[440px]:pb-1.5 @min-[440px]:pt-2 ${
+                  on ? "text-white" : "text-zinc-400 hover:text-white"
+                }`}
               >
-                <span
-                  className={`relative flex h-9 w-9 items-center justify-center transition-transform min-[420px]:h-11 min-[420px]:w-11 ${
-                    active
-                      ? hdrOn
-                        ? "z-10 scale-[1.06] bg-[#2a2623] p-[3px] shadow-[0_0_0_1px_#000]"
-                        : "z-10 scale-[1.06] border-[3px] border-[#f4f4f5] bg-[#2a2623] shadow-[inset_0_0_0_2px_#141210,0_0_0_1px_#000]"
-                      : "border-2 border-[#59534d] bg-[#1b1816] shadow-[inset_2px_2px_0_#0f0d0c,inset_-2px_-2px_0_#38332e] hover:border-[#878078]"
-                  }`}
-                >
-                  {active && hdrOn && (
-                    <img
-                      src="/hdr/white.png"
-                      alt=""
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 h-full w-full object-fill"
-                    />
-                  )}
-                  <span
-                    className={`relative flex h-full w-full items-center justify-center ${
-                      active && hdrOn
-                        ? "bg-[#2a2623] shadow-[inset_0_0_0_2px_#141210]"
-                        : ""
-                    }`}
-                  >
-                    {id === 1 && <SlotOneItemIcon slug={activePack.slug} className="h-6 w-6 min-[420px]:h-7 min-[420px]:w-7" />}
-                    {id === 2 && <MapIcon className="h-6 w-6 min-[420px]:h-7 min-[420px]:w-7" />}
-                    {id === 3 && <BookIcon className="h-6 w-6 min-[420px]:h-7 min-[420px]:w-7" />}
-                    <span className="pointer-events-none absolute right-0.5 bottom-0 font-pixel text-[9px] leading-none text-white drop-shadow-[1px_1px_0_#000] min-[420px]:text-[10px]">
-                      {id}
-                    </span>
-                  </span>
+                <span className="xp-track relative block h-[5px] w-full overflow-hidden">
+                  <Fill
+                    key={clip.src}
+                    color="#7fd630"
+                    hdr="/hdr/xp.png"
+                    className="h-full transition-[width] duration-300 ease-linear"
+                    style={{ width: `${share * 100}%` }}
+                  />
                 </span>
-                <span
-                  className={`font-pixel text-[8px] leading-none min-[420px]:text-[9px] ${
-                    active ? "text-white" : "text-zinc-400 group-hover:text-zinc-200"
-                  }`}
-                >
-                  {label}
+                <span className="flex items-center gap-1.5 text-[11px] font-medium leading-4 @min-[440px]:text-xs">
+                  <ClipIcon className={`h-4 w-4 shrink-0 ${on ? "" : "opacity-60"}`} />
+                  <span className="truncate">{c.short}</span>
                 </span>
               </button>
             )
           })}
         </div>
+      </div>
 
-        <a
-          href="https://minecraftbench.com"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="absolute right-2.5 bottom-2 hidden font-mono text-[10px] text-zinc-400 hover:text-white min-[420px]:inline"
+      {/* The ranking picks the player. Every bar runs on the full 0 to 100 scale. */}
+      <ol className="flex min-h-0 flex-1 flex-col">
+        {RANKED.map((e, i) => {
+          const on = i === model
+          return (
+            <li key={e.href} className="min-h-0 flex-1">
+              <button
+                type="button"
+                aria-pressed={on}
+                onClick={() => pick(i, lastClip(e))}
+                className={`relative flex h-full w-full items-center gap-2 px-3 pb-[3px] text-left text-xs transition-colors @min-[440px]:gap-2.5 @min-[440px]:px-4 @min-[440px]:text-sm ${
+                  on ? "bg-white/[0.13]" : "bg-black/20 hover:bg-white/[0.07]"
+                }`}
+              >
+                <Swatch entry={e} />
+                <Name entry={e} />
+                <StopNote entry={e}>
+                  <span className="hidden @min-[440px]:inline">Stopped at </span>
+                  {fmtHm(e.stop.wallSec)}
+                </StopNote>
+                <span className="ml-auto text-sm font-semibold tabular-nums tracking-tight text-white @min-[440px]:text-[17px]">
+                  {e.score0d?.toFixed(2) ?? "Pending"}
+                </span>
+                <span className="absolute inset-x-0 bottom-0 h-[3px] bg-white/[0.09]">
+                  <Fill
+                    color={e.color}
+                    hdr={HDR_TEXTURE[e.href]}
+                    className="h-full"
+                    style={{ width: `${e.score0d ?? 0}%` }}
+                  />
+                </span>
+              </button>
+            </li>
+          )
+        })}
+      </ol>
+    </div>
+  )
+}
+
+/** Bars stand on the full 256-world scale, which leaves room for the key over the falling side. */
+function WorldsView({ focus, onFocus }: { focus: string | null; onFocus: (href: string | null) => void }) {
+  const faded = (e: ModelEntry) => focus !== null && focus !== e.href
+  return (
+    <div className="relative flex min-h-0 flex-1 flex-col px-3 pb-3 @min-[440px]:px-4 @min-[440px]:pb-4">
+      <ul className="absolute right-3 top-3 z-10 flex flex-col @min-[440px]:right-4 @min-[440px]:top-4">
+        {RANKED.map((e) => (
+          <li key={e.href}>
+            <button
+              type="button"
+              aria-pressed={focus === e.href}
+              onClick={() => onFocus(focus === e.href ? null : e.href)}
+              className={`flex items-center gap-2 py-1 text-xs transition-opacity @min-[440px]:text-sm ${
+                faded(e) ? "opacity-50 hover:opacity-100" : ""
+              }`}
+            >
+              <Swatch entry={e} />
+              <Name entry={e} />
+              <StopNote entry={e}>{fmtHm(e.stop.wallSec)}</StopNote>
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <div className="grid min-h-0 flex-1 grid-cols-5 gap-2.5 border-b border-white/25 @min-[440px]:gap-4">
+        {MILESTONES.map(({ stage }) => (
+          <div key={stage} className="flex min-h-0 items-end gap-0.5 @min-[440px]:gap-[3px]">
+            {RANKED.map((e) => {
+              const n = worldsAt(e, stage)
+              return (
+                <div
+                  key={e.href}
+                  className={`relative h-full min-w-0 flex-1 transition-opacity ${faded(e) ? "opacity-25" : ""}`}
+                >
+                  <Fill
+                    color={e.color}
+                    hdr={HDR_TEXTURE[e.href]}
+                    className="!absolute inset-x-0 bottom-0"
+                    style={{ height: `${(n / WORLDS) * 100}%` }}
+                  />
+                  <span
+                    className={`absolute inset-x-0 mb-1 text-center text-[10px] font-semibold leading-none tabular-nums tracking-tight @min-[440px]:mb-1.5 @min-[440px]:text-xs ${
+                      n ? "text-white" : "text-zinc-400"
+                    }`}
+                    style={{ bottom: `${(n / WORLDS) * 100}%` }}
+                  >
+                    <span className="sr-only">{`${e.model}, ${stage}: `}</span>
+                    {n}
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+        ))}
+      </div>
+      <div className="mt-2 grid shrink-0 grid-cols-5 gap-2.5 @min-[440px]:mt-2.5 @min-[440px]:gap-4">
+        {MILESTONES.map(({ stage, Icon: StageIcon }) => (
+          <div key={stage} className="flex flex-col items-center gap-1">
+            <StageIcon className="h-6 w-6 @min-[440px]:h-8 @min-[440px]:w-8" />
+            <span className="whitespace-nowrap text-[10px] text-zinc-200 @min-[440px]:text-xs">{stage}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+const LINK =
+  "text-zinc-200 underline decoration-white/30 underline-offset-[3px] transition-colors hover:text-white hover:decoration-white"
+
+function RunsView() {
+  return (
+    <ul className="flex min-h-0 flex-1 flex-col divide-y divide-white/10">
+      {RANKED.map((e) => {
+        const stopped = wasStopped(e)
+        const share = Math.min(1, e.stop.wallSec / e.stop.budgetSec) * 100
+        return (
+          <li
+            key={e.href}
+            className="flex min-h-0 flex-1 flex-col justify-center gap-1.5 px-3 @min-[440px]:gap-2.5 @min-[440px]:px-4"
+          >
+            <div className="flex items-center justify-between gap-3 text-xs @min-[440px]:text-sm">
+              <Name entry={e} />
+              <span className="ml-auto whitespace-nowrap text-[0.82em] text-zinc-400">{HARDWARE[e.href]}</span>
+              <span
+                className={`flex items-center gap-1.5 whitespace-nowrap font-semibold tabular-nums ${stopped ? "text-rose" : "text-white"}`}
+              >
+                {stopped ? (
+                  <FlagIcon className="h-2.5 w-2.5" />
+                ) : (
+                  <TickIcon className="h-2.5 w-2.5 text-[#34c77b]" />
+                )}
+                {fmtHm(e.stop.wallSec)}
+              </span>
+            </div>
+
+            <div className="relative h-4 bg-white/[0.09] @min-[440px]:h-5">
+              <Fill
+                color={e.color}
+                hdr={HDR_TEXTURE[e.href]}
+                className="h-full"
+                style={{ width: `${share}%` }}
+              />
+              {stopped && (
+                <span
+                  className="absolute inset-y-0 flex items-center whitespace-nowrap border-l-2 border-rose pl-1.5 text-[10px] text-rose @min-[440px]:pl-2 @min-[440px]:text-xs"
+                  style={{ left: `${share}%` }}
+                >
+                  Stopped by {e.stop.reason}
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-start gap-4 whitespace-nowrap text-[11px] leading-[1.4] @min-[440px]:text-xs">
+              <p className="min-w-0 flex-1 whitespace-normal text-balance pr-1 text-zinc-300">{e.hook}</p>
+              <a href={e.href} target="_blank" rel="noopener noreferrer" className={LINK}>
+                Full run<span className="sr-only">: {e.model}</span>
+              </a>
+              <a href={e.traceUrl} target="_blank" rel="noopener noreferrer" className={LINK}>
+                Trace<span className="sr-only"> on Hugging Face: {e.model}</span>
+              </a>
+            </div>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+export function NextSlotPlayer({ initialSlug }: { initialSlug?: string }) {
+  const initial = RANKED.findIndex((e) => e.href === `/runs/${initialSlug}`)
+  const [view, setView] = useState<View>("score")
+  const [model, setModel] = useState(Math.max(0, initial))
+  const [focus, setFocus] = useState<string | null>(RANKED[initial]?.href ?? null)
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      const picked = VIEWS[Number(e.key) - 1]
+      const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? VIEWS.length - 1 : 0
+      if (picked) setView(picked)
+      else if (step) setView((v) => VIEWS[(VIEWS.indexOf(v) + step) % VIEWS.length])
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [])
+
+  const best = RANKED[model].checkpoints[lastClip(RANKED[model])]
+  const icons: Record<View, Icon> = {
+    score: CLIP_ICON[best.id] ?? DiamondIcon,
+    worlds: MapIcon,
+    runs: BookIcon,
+  }
+
+  return (
+    <div className="mc-dirt @container h-full w-full select-none overflow-hidden text-white">
+      <div className="flex h-full flex-col">
+        <header className="flex h-7 shrink-0 items-center justify-between gap-3 bg-black/50 px-3 @min-[440px]:h-9 @min-[440px]:px-4">
+          <a
+            href="/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-pixel text-[11px] leading-none tracking-tight text-white @min-[440px]:text-sm"
+          >
+            MinecraftBench
+          </a>
+          <span className="text-[11px] text-zinc-300 @min-[440px]:text-xs">{VIEW_META[view].measure}</span>
+        </header>
+
+        <div
+          role="tabpanel"
+          id="card-panel"
+          aria-label={VIEW_META[view].measure}
+          className="flex min-h-0 flex-1 flex-col"
         >
-          minecraftbench.com ↗
-        </a>
-      </footer>
+          {view === "score" && <ScoreView model={model} onModel={setModel} />}
+          {view === "worlds" && <WorldsView focus={focus} onFocus={setFocus} />}
+          {view === "runs" && <RunsView />}
+        </div>
+
+        <nav className="shrink-0 bg-black p-0.5">
+          <div role="tablist" aria-label="Views" className="flex h-9 @min-[440px]:h-11">
+            {VIEWS.map((v) => {
+              const on = v === view
+              const SlotIcon = icons[v]
+              return (
+                <button
+                  key={v}
+                  type="button"
+                  role="tab"
+                  aria-selected={on}
+                  aria-controls="card-panel"
+                  onClick={() => setView(v)}
+                  className={`relative flex-1 p-[3px] focus-visible:z-10 ${on ? "bg-[#f4f4f5]" : "slot"}`}
+                >
+                  {on && (
+                    <img src="/hdr/white.png" alt="" className="hdr-only absolute inset-0 h-full w-full object-fill" />
+                  )}
+                  <span
+                    className={`relative flex h-full items-center justify-center gap-2 font-pixel text-[11px] leading-none @min-[440px]:gap-2.5 @min-[440px]:text-sm ${
+                      on ? "bg-[#2b2622] text-white" : "text-zinc-300 hover:text-white"
+                    }`}
+                  >
+                    <SlotIcon className="h-6 w-6 @min-[440px]:h-8 @min-[440px]:w-8" />
+                    {VIEW_META[v].label}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </nav>
+      </div>
     </div>
   )
 }

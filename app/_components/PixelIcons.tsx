@@ -1,145 +1,176 @@
 /**
- * Original 16x16 pixel-art SVG icons (zero Mojang files bundled).
- * Used inside the interactive Next Slot X Player Card hotbar and staircase.
+ * Original pixel-art icons for the X Player Card (zero Mojang files bundled).
+ * Each icon is a character grid: one letter per color, a dot for transparent.
  */
 import type { SVGProps } from "react"
 
 type IconProps = SVGProps<SVGSVGElement>
 
-export function WoodPickIcon(props: IconProps) {
-  return (
-    <svg viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true" {...props}>
-      {/* Head */}
-      <rect x="4" y="2" width="6" height="2" fill="#8f6336" />
-      <rect x="5" y="2" width="4" height="1" fill="#b4834b" />
-      <rect x="3" y="3" width="2" height="2" fill="#6b4623" />
-      <rect x="10" y="3" width="2" height="2" fill="#8f6336" />
-      <rect x="11" y="4" width="2" height="4" fill="#6b4623" />
-      <rect x="11" y="4" width="1" height="3" fill="#b4834b" />
-      <rect x="12" y="8" width="2" height="2" fill="#523519" />
-      {/* Handle */}
-      <rect x="9" y="5" width="2" height="2" fill="#6b4623" />
-      <rect x="8" y="6" width="2" height="2" fill="#8f6336" />
-      <rect x="7" y="7" width="2" height="2" fill="#6b4623" />
-      <rect x="6" y="8" width="2" height="2" fill="#8f6336" />
-      <rect x="5" y="9" width="2" height="2" fill="#6b4623" />
-      <rect x="4" y="10" width="2" height="2" fill="#8f6336" />
-      <rect x="3" y="11" width="2" height="2" fill="#6b4623" />
-      <rect x="2" y="12" width="2" height="2" fill="#523519" />
-    </svg>
-  )
+function pixelIcon(rows: string[], colors: Record<string, string>) {
+  const cells: { x: number; y: number; w: number; fill: string }[] = []
+  rows.forEach((row, y) => {
+    for (let x = 0; x < row.length; ) {
+      let end = x + 1
+      while (row[end] === row[x]) end++
+      if (row[x] !== ".") cells.push({ x, y, w: end - x, fill: colors[row[x]] })
+      x = end
+    }
+  })
+  return function PixelIcon(props: IconProps) {
+    return (
+      <svg
+        viewBox={`0 0 ${rows[0].length} ${rows.length}`}
+        shapeRendering="crispEdges"
+        aria-hidden="true"
+        {...props}
+      >
+        {cells.map((c) => (
+          <rect key={`${c.x},${c.y}`} x={c.x} y={c.y} width={c.w} height={1} fill={c.fill} />
+        ))}
+      </svg>
+    )
+  }
 }
 
-export function IronPickIcon(props: IconProps) {
-  return (
-    <svg viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true" {...props}>
-      {/* Head */}
-      <rect x="4" y="2" width="6" height="2" fill="#cfd6dc" />
-      <rect x="5" y="2" width="4" height="1" fill="#f3f6f8" />
-      <rect x="3" y="3" width="2" height="2" fill="#8e979e" />
-      <rect x="10" y="3" width="2" height="2" fill="#cfd6dc" />
-      <rect x="11" y="4" width="2" height="4" fill="#8e979e" />
-      <rect x="11" y="4" width="1" height="3" fill="#f3f6f8" />
-      <rect x="12" y="8" width="2" height="2" fill="#626a70" />
-      {/* Handle */}
-      <rect x="9" y="5" width="2" height="2" fill="#6b4623" />
-      <rect x="8" y="6" width="2" height="2" fill="#8f6336" />
-      <rect x="7" y="7" width="2" height="2" fill="#6b4623" />
-      <rect x="6" y="8" width="2" height="2" fill="#8f6336" />
-      <rect x="5" y="9" width="2" height="2" fill="#6b4623" />
-      <rect x="4" y="10" width="2" height="2" fill="#8f6336" />
-      <rect x="3" y="11" width="2" height="2" fill="#6b4623" />
-      <rect x="2" y="12" width="2" height="2" fill="#523519" />
-    </svg>
-  )
-}
+const PICKAXE = [
+  "................",
+  "...oooooo.......",
+  "..ohhhhhhoo.....",
+  "..ommmmmmhho....",
+  "...ooooommwso...",
+  ".......owsmmho..",
+  "......owsommho..",
+  ".....owso.omho..",
+  "....owso..omho..",
+  "...owso...omho..",
+  "..owso....omho..",
+  ".owso......omo..",
+  ".oso........o...",
+  "..o.............",
+  "................",
+  "................",
+]
+const HANDLE = { w: "#a87443", s: "#74491f" }
 
-export function FlintSteelIcon(props: IconProps) {
-  return (
-    <svg viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true" {...props}>
-      {/* C-shaped steel */}
-      <rect x="4" y="3" width="5" height="2" fill="#cfd6dc" />
-      <rect x="3" y="4" width="2" height="6" fill="#9ca6ae" />
-      <rect x="4" y="4" width="1" height="4" fill="#edf2f7" />
-      <rect x="4" y="9" width="3" height="2" fill="#778087" />
-      {/* Flint shard */}
-      <rect x="9" y="7" width="3" height="2" fill="#4f545c" />
-      <rect x="8" y="9" width="5" height="3" fill="#32363c" />
-      <rect x="9" y="8" width="2" height="2" fill="#737a84" />
-      <rect x="10" y="11" width="3" height="2" fill="#1e2024" />
-      {/* Spark */}
-      <rect x="9" y="5" width="1" height="1" fill="#facc15" />
-      <rect x="11" y="4" width="1" height="1" fill="#fb923c" />
-    </svg>
-  )
-}
+export const WoodPickIcon = pixelIcon(PICKAXE, { ...HANDLE, o: "#3a2410", h: "#c69257", m: "#94652f" })
+export const IronPickIcon = pixelIcon(PICKAXE, { ...HANDLE, o: "#2c2f33", h: "#ffffff", m: "#b9c2ca" })
 
-export function DiamondIcon(props: IconProps) {
-  return (
-    <svg viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true" {...props}>
-      <rect x="5" y="2" width="6" height="1" fill="#1b838a" />
-      <rect x="3" y="3" width="10" height="2" fill="#2cdbe4" />
-      <rect x="2" y="5" width="12" height="4" fill="#1db9c7" />
-      <rect x="3" y="9" width="10" height="2" fill="#1693a1" />
-      <rect x="5" y="11" width="6" height="2" fill="#116c78" />
-      <rect x="7" y="13" width="2" height="1" fill="#0d505a" />
-      {/* Highlights */}
-      <rect x="5" y="3" width="4" height="2" fill="#a8fbff" />
-      <rect x="4" y="5" width="3" height="2" fill="#6ef4fc" />
-      <rect x="6" y="4" width="2" height="1" fill="#ffffff" />
-      <rect x="9" y="7" width="3" height="2" fill="#147a87" />
-    </svg>
-  )
-}
+export const FlintSteelIcon = pixelIcon(
+  [
+    "................",
+    "................",
+    "...ooooo........",
+    "..ohhhmmo.......",
+    ".ohmooommo......",
+    ".ohmo..oo.......",
+    ".ohmo...ooo.....",
+    ".ohmo..offgo....",
+    ".ohmo.offgggo...",
+    ".ommoooffgggko..",
+    "..ommmmoffggkko.",
+    "...oooo.ofggkko.",
+    ".........okkko..",
+    "..........ooo...",
+    "................",
+    "................",
+  ],
+  { o: "#24272b", h: "#ffffff", m: "#aeb8c0", f: "#8a929c", g: "#5b626b", k: "#3d4249" },
+)
 
-export function ObsidianIcon(props: IconProps) {
-  return (
-    <svg viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true" {...props}>
-      <rect x="2" y="2" width="12" height="12" fill="#140f1e" />
-      <rect x="2" y="2" width="12" height="2" fill="#231936" />
-      <rect x="2" y="2" width="2" height="12" fill="#1e152e" />
-      <rect x="4" y="4" width="2" height="2" fill="#462b73" />
-      <rect x="8" y="3" width="2" height="2" fill="#5e3a99" />
-      <rect x="10" y="6" width="2" height="2" fill="#3a2361" />
-      <rect x="5" y="8" width="2" height="2" fill="#5e3a99" />
-      <rect x="9" y="10" width="2" height="2" fill="#462b73" />
-      <rect x="3" y="11" width="2" height="2" fill="#2e1b4d" />
-      <rect x="7" y="6" width="2" height="2" fill="#0c0813" />
-      <rect x="11" y="11" width="2" height="2" fill="#0c0813" />
-      <rect x="2" y="13" width="12" height="1" fill="#09060e" />
-      <rect x="13" y="2" width="1" height="12" fill="#09060e" />
-    </svg>
-  )
-}
+export const DiamondIcon = pixelIcon(
+  [
+    "................",
+    "................",
+    "...oooooooooo...",
+    "..ollwwllmmmdo..",
+    ".ollwwlllmmmddo.",
+    ".odddddddddddoo.",
+    ".olwlllmmmmmddo.",
+    "..olwllmmmmddo..",
+    "...olwlmmmddo...",
+    "....ollmmddo....",
+    ".....olmmdo.....",
+    "......omdo......",
+    ".......oo.......",
+    "................",
+    "................",
+    "................",
+  ],
+  { o: "#0b4a52", w: "#ffffff", l: "#8ff5f2", m: "#35d6d9", d: "#1897a3" },
+)
 
-export function MapIcon(props: IconProps) {
-  return (
-    <svg viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true" {...props}>
-      <rect x="2" y="2" width="12" height="12" fill="#c7b07b" />
-      <rect x="3" y="3" width="10" height="10" fill="#e5d5a7" />
-      <rect x="2" y="13" width="12" height="1" fill="#8b7448" />
-      <rect x="13" y="2" width="1" height="12" fill="#8b7448" />
-      {/* Mini chart / trail lines */}
-      <rect x="4" y="9" width="2" height="3" fill="#4d9fff" />
-      <rect x="7" y="6" width="2" height="6" fill="#5fa826" />
-      <rect x="10" y="4" width="2" height="8" fill="#d97706" />
-      <rect x="4" y="5" width="2" height="1" fill="#6b5530" />
-      <rect x="6" y="4" width="1" height="1" fill="#6b5530" />
-    </svg>
-  )
-}
+export const ObsidianIcon = pixelIcon(
+  [
+    "................",
+    "......aaaa......",
+    "....aaaabaaa....",
+    "..aabaaaaaabaa..",
+    ".aaaaaabbaaaaaa.",
+    ".ccaaabaaaaaaee.",
+    ".ccccaaaaabaeee.",
+    ".ccpcccaaeeeeee.",
+    ".ccccccceeeepee.",
+    ".cpcccpceepeeee.",
+    ".cccpccceeeeepe.",
+    ".ccccccpeeepeee.",
+    "..cccpcceeeeee..",
+    "....cccceepe....",
+    "......ccee......",
+    "................",
+  ],
+  { a: "#4a3570", b: "#a678ec", c: "#2d1f49", e: "#20153a", p: "#7d53c4" },
+)
 
-export function BookIcon(props: IconProps) {
-  return (
-    <svg viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true" {...props}>
-      <rect x="3" y="2" width="10" height="12" fill="#6d3524" />
-      <rect x="4" y="3" width="8" height="10" fill="#8b4530" />
-      <rect x="3" y="2" width="2" height="12" fill="#4d2317" />
-      <rect x="5" y="11" width="8" height="2" fill="#e5dec9" />
-      <rect x="12" y="3" width="1" height="9" fill="#c5bc9e" />
-      {/* Gold clasp / ink line */}
-      <rect x="6" y="5" width="5" height="1" fill="#f5c542" />
-      <rect x="6" y="7" width="4" height="1" fill="#d9a032" />
-    </svg>
-  )
-}
+export const MapIcon = pixelIcon(
+  [
+    "................",
+    "................",
+    ".oooooooooooooo.",
+    ".opppppppppppqo.",
+    ".opgggpppppppqo.",
+    ".opgggpppppppqo.",
+    ".opgggpppppppqo.",
+    ".opgggbbbppppqo.",
+    ".opgggbbbppppqo.",
+    ".opgggbbbppppqo.",
+    ".opgggbbbrrrpqo.",
+    ".opgggbbbrrrpqo.",
+    ".oqqqqqqqqqqqqo.",
+    ".oooooooooooooo.",
+    "................",
+    "................",
+  ],
+  { o: "#4a3a22", p: "#eadfb8", q: "#cdbd8c", g: "#6d8f3a", b: "#4f7fae", r: "#a8552f" },
+)
+
+export const BookIcon = pixelIcon(
+  [
+    "................",
+    "...ooooooooooo..",
+    "..osrrrrrrrrro..",
+    "..osrrrrrrrrro..",
+    "..osrryyyyyrro..",
+    "..osrryyyyyrro..",
+    "..osrrrrrrrrro..",
+    "..osrrrrrrrrro..",
+    "..osrrrrrrrrro..",
+    "..osrrrrrrrrro..",
+    "..osrrrrrrrrro..",
+    "..osoooooooooo..",
+    "..oswwwwwwwwqo..",
+    "...ooooooooooo..",
+    "................",
+    "................",
+  ],
+  { o: "#35120b", s: "#6b2415", r: "#a83c24", y: "#e9bf5a", w: "#f3ead2", q: "#cdbd9c" },
+)
+
+/** How a run ended: a flag where it was stopped, a tick where it finished. */
+export const FlagIcon = pixelIcon(
+  ["cc......", "ccccc...", "cccccccc", "ccccc...", "cc......", "cc......", "cc......", "cc......"],
+  { c: "currentColor" },
+)
+export const TickIcon = pixelIcon(
+  ["........", ".......c", "......cc", "c....cc.", "cc..cc..", ".cccc...", "..cc....", "........"],
+  { c: "currentColor" },
+)

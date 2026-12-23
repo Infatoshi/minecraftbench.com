@@ -9,8 +9,10 @@ export const metadata: Metadata = {
 
 export default function EmbedPage() {
   return (
-    <div className="h-dvh w-screen overflow-hidden bg-[#17110c]">
-      <NextSlotPlayer />
+    <div className="flex h-dvh w-full items-center justify-center overflow-hidden bg-[#0b0806]">
+      <div className="aspect-square w-[min(100vw,100dvh,640px)]">
+        <NextSlotPlayer />
+      </div>
     </div>
   )
 }

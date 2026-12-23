@@ -75,6 +75,37 @@
   background-size: 100% 100%, 32px 32px;
 }
 
+/* X Player Card: BT.2020 HLG images, shown only where the screen has the headroom */
+.hdr-only {
+  display: none;
+}
+@media (dynamic-range: high) {
+  .hdr-only {
+    display: block;
+  }
+}
+
+/* X Player Card: a resting hotbar slot, and the notched experience bar track */
+.slot {
+  background: #1b1816;
+  box-shadow:
+    inset 2px 2px 0 #57504a,
+    inset -2px -2px 0 #34302c;
+}
+.xp-track {
+  background: #2a3322;
+}
+.xp-track::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 calc(100% / 6 - 1px),
+    rgb(0 0 0 / 0.55) calc(100% / 6 - 1px) calc(100% / 6)
+  );
+}
+
 /* Scroll-linked guide arrows. The scroll handler owns the line offsets. */
 .ink {
   stroke-dasharray: 1 1.1;
