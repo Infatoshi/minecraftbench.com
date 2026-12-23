@@ -67,6 +67,7 @@
 
 /* Original dark procedural pixel-earth tiling for the Next Slot X Player Card */
 .mc-dirt {
+  dynamic-range-limit: no-limit;
   background-color: #17110c;
   background-image:
     radial-gradient(ellipse at 50% 45%, rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.52)),

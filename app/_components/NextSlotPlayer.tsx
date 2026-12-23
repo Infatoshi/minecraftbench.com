@@ -42,6 +42,7 @@ interface ModelPack {
   clips: ClipOption[]
   defaultClipIndex: number
   hwNote: string
+  hdrTexture: string
 }
 
 function buildPacks(): ModelPack[] {
@@ -59,6 +60,11 @@ function buildPacks(): ModelPack[] {
     [OPUS.href]: "11h 52m · H100 SXM5 · 1.3 MB LUTs (0 NN)",
     [NEON.href]: "11h 50m · H100 PCIe · 17.9 MB CNNs",
     [RUN.href]: "Stopped 4h 35m (Daybreak) · H100 PCIe · 0 B",
+  }
+  const hdrByHref: Record<string, string> = {
+    [OPUS.href]: "/hdr/gold.png",
+    [NEON.href]: "/hdr/blue.png",
+    [RUN.href]: "/hdr/green.png",
   }
 
   return RANKED.map((entry) => {
@@ -90,6 +96,7 @@ function buildPacks(): ModelPack[] {
       clips,
       defaultClipIndex: Math.max(0, entry.checkpoints.length - 1),
       hwNote: hwByHref[entry.href] ?? `${fmtHm(entry.stop.wallSec)} · ${entry.weights}`,
+      hdrTexture: hdrByHref[entry.href] ?? "/hdr/gold.png",
     }
   })
 }
@@ -125,6 +132,35 @@ function SlotOneItemIcon({ slug, className }: { slug: string; className?: string
   return <ObsidianIcon className={className} />
 }
 
+function HdrSwatch({
+  hdrOn,
+  hdrSrc,
+  sdrColor,
+  className = "",
+}: {
+  hdrOn: boolean
+  hdrSrc: string
+  sdrColor: string
+  className?: string
+}) {
+  return (
+    <span
+      className={`relative block overflow-hidden ${className}`}
+      style={{ backgroundColor: sdrColor }}
+      aria-hidden="true"
+    >
+      {hdrOn && (
+        <img
+          src={hdrSrc}
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full object-fill"
+        />
+      )}
+    </span>
+  )
+}
+
 export function NextSlotPlayer({
   initialSlug,
   initialSlot = 1,
@@ -147,7 +183,18 @@ export function NextSlotPlayer({
   const [selectedStage, setSelectedStage] = useState<string | null>(null)
   const [progress, setProgress] = useState(0)
   const [paused, setPaused] = useState(false)
+  const [hdrOn, setHdrOn] = useState(true)
   const videoRef = useRef<HTMLVideoElement | null>(null)
+
+  // Auto-detect HDR display headroom on mount; keep HDR enabled on XDR / OLED displays
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return
+    const mq = window.matchMedia("(dynamic-range: high)")
+    setHdrOn(mq.matches)
+    const onChange = (e: MediaQueryListEvent) => setHdrOn(e.matches)
+    mq.addEventListener?.("change", onChange)
+    return () => mq.removeEventListener?.("change", onChange)
+  }, [])
 
   const activePack = PACKS[modelIdx] ?? PACKS[0]
   const activeClipIdx = clipByModel[modelIdx] ?? activePack.defaultClipIndex
@@ -172,13 +219,14 @@ export function NextSlotPlayer({
     [modelIdx],
   )
 
-  // Keyboard navigation: 1, 2, 3 or Left/Right switch hotbar slots
+  // Keyboard navigation: 1, 2, 3 or Left/Right switch hotbar slots; h toggles HDR
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.metaKey || e.ctrlKey || e.altKey) return
       if (e.key === "1") setSlot(1)
       else if (e.key === "2") setSlot(2)
       else if (e.key === "3") setSlot(3)
+      else if (e.key === "h" || e.key === "H") setHdrOn((v) => !v)
       else if (e.key === "ArrowRight") setSlot((s) => (s === 3 ? 1 : ((s + 1) as SlotId)))
       else if (e.key === "ArrowLeft") setSlot((s) => (s === 1 ? 3 : ((s - 1) as SlotId)))
     }
@@ -186,7 +234,7 @@ export function NextSlotPlayer({
     return () => window.removeEventListener("keydown", onKey)
   }, [])
 
-  // Auto-play active video cleanly when switching clips or returning to Slot 1
+  // Auto-play active video cleanly when switching clips, HDR mode, or returning to Slot 1
   useEffect(() => {
     if (slot !== 1) return
     const v = videoRef.current
@@ -197,7 +245,7 @@ export function NextSlotPlayer({
     if (p) {
       p.then(() => setPaused(false)).catch(() => setPaused(true))
     }
-  }, [slot, activeClip.src])
+  }, [slot, activeClip.src, hdrOn])
 
   function togglePlay() {
     const v = videoRef.current
@@ -236,10 +284,11 @@ export function NextSlotPlayer({
                       : "border-white/[0.08] bg-black/35 text-zinc-400 hover:border-white/25 hover:text-zinc-200"
                   }`}
                 >
-                  <span
+                  <HdrSwatch
+                    hdrOn={hdrOn}
+                    hdrSrc={p.hdrTexture}
+                    sdrColor={p.entry.color}
                     className="h-2 w-2 shrink-0"
-                    style={{ backgroundColor: p.entry.color }}
-                    aria-hidden="true"
                   />
                   <span className="truncate font-pixel text-[10px] tracking-tight">{p.shortName}</span>
                   <span className="hidden font-mono text-[10px] text-zinc-300 min-[400px]:inline">
@@ -291,10 +340,11 @@ export function NextSlotPlayer({
                         : "border-white/10 bg-black/40 text-zinc-400 hover:text-zinc-200"
                     }`}
                   >
-                    <span
+                    <HdrSwatch
+                      hdrOn={hdrOn}
+                      hdrSrc={p.hdrTexture}
+                      sdrColor={p.entry.color}
                       className="h-1.5 w-1.5 shrink-0"
-                      style={{ backgroundColor: p.entry.color }}
-                      aria-hidden="true"
                     />
                     <span>{p.shortName.split(" ")[0]}</span>
                   </button>
@@ -316,15 +366,14 @@ export function NextSlotPlayer({
 
       {/* MAIN STAGE */}
       <div className="flex min-h-0 flex-1 flex-col justify-center overflow-hidden px-2 py-1.5 min-[420px]:px-2.5 min-[420px]:py-2">
-        {/* SLOT 1: VANILLA JAVA 1.7.10 CLIPS (ZERO OVERLAYS ON FOOTAGE) */}
+        {/* SLOT 1: VANILLA JAVA 1.7.10 CLIPS (10-BIT BT.2020 HLG HDR + SDR FALLBACK, ZERO OVERLAYS) */}
         {slot === 1 && (
           <div className="flex flex-col gap-1.5 min-[420px]:gap-2">
             <div className="relative w-full overflow-hidden border-2 border-[#3c342d] bg-black shadow-[0_4px_16px_rgb(0_0_0/0.65)]">
               <div className="relative aspect-video w-full bg-black">
                 <video
-                  key={activeClip.src}
+                  key={`${activeClip.src}:${hdrOn ? "hdr" : "sdr"}`}
                   ref={videoRef}
-                  src={activeClip.src}
                   poster={activeClip.poster}
                   muted
                   autoPlay
@@ -341,7 +390,15 @@ export function NextSlotPlayer({
                   onPlay={() => setPaused(false)}
                   onPause={() => setPaused(true)}
                   className="h-full w-full object-cover"
-                />
+                >
+                  {hdrOn && (
+                    <source
+                      src={`${activeClip.src}?hdr=1`}
+                      type='video/mp4; codecs="hvc1.2.4.L120.90"'
+                    />
+                  )}
+                  <source src={activeClip.src} type="video/mp4" />
+                </video>
                 <button
                   type="button"
                   onClick={togglePlay}
@@ -362,15 +419,24 @@ export function NextSlotPlayer({
               </div>
             </div>
 
-            {/* Minecraft Experience Progress Bar directly below the video */}
+            {/* Minecraft Experience Progress Bar directly below the video (cICP HLG HDR glow!) */}
             <div
               className="relative h-[6px] w-full overflow-hidden border border-black bg-[#1b2217] min-[420px]:h-[7px]"
               aria-hidden="true"
             >
               <div
-                className="h-full bg-[#78e835] shadow-[inset_0_-2px_0_#3e8e14] transition-[width] duration-100"
+                className="relative h-full overflow-hidden bg-[#78e835] shadow-[inset_0_-2px_0_#3e8e14] transition-[width] duration-100"
                 style={{ width: `${Math.round(progress * 100)}%` }}
-              />
+              >
+                {hdrOn && (
+                  <img
+                    src="/hdr/xp.png"
+                    alt=""
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 h-full w-full object-fill"
+                  />
+                )}
+              </div>
               <div
                 className="pointer-events-none absolute inset-0 opacity-45"
                 style={{
@@ -418,7 +484,7 @@ export function NextSlotPlayer({
           </div>
         )}
 
-        {/* SLOT 2: NEXT SLOT STAIRCASE RESULTS */}
+        {/* SLOT 2: NEXT SLOT STAIRCASE RESULTS (HDR GLOWING BARS!) */}
         {slot === 2 && resultsView === "all" && (
           <div className="flex h-full flex-col justify-between gap-1 py-0.5 min-[420px]:gap-1.5">
             {/* Scoreboard */}
@@ -434,10 +500,11 @@ export function NextSlotPlayer({
                   className="group flex w-full items-baseline justify-between rounded-[3px] px-1 py-0.5 text-left transition-colors hover:bg-white/[0.07] min-[420px]:px-1.5"
                 >
                   <span className="flex min-w-0 items-center gap-1.5 min-[420px]:gap-2">
-                    <span
+                    <HdrSwatch
+                      hdrOn={hdrOn}
+                      hdrSrc={p.hdrTexture}
+                      sdrColor={p.entry.color}
                       className="h-2.5 w-2.5 shrink-0 border border-black/50 min-[420px]:h-3 min-[420px]:w-3"
-                      style={{ backgroundColor: p.entry.color }}
-                      aria-hidden="true"
                     />
                     <span className="truncate font-pixel text-[11px] text-white group-hover:underline min-[420px]:text-[13px]">
                       {p.entry.model}
@@ -487,13 +554,22 @@ export function NextSlotPlayer({
                           <div
                             key={p.slug}
                             title={`${p.shortName}: ${c}/256`}
-                            className="w-1/3 transition-all"
+                            className="relative w-1/3 overflow-hidden transition-all"
                             style={{
                               height: `${pct}%`,
                               backgroundColor: p.entry.color,
                               boxShadow: c > 0 ? "inset 0 2px 0 rgb(255 255 255 / 0.25)" : undefined,
                             }}
-                          />
+                          >
+                            {hdrOn && c > 0 && (
+                              <img
+                                src={p.hdrTexture}
+                                alt=""
+                                aria-hidden="true"
+                                className="pointer-events-none absolute inset-0 h-full w-full object-fill"
+                              />
+                            )}
+                          </div>
                         )
                       })}
                     </div>
@@ -564,13 +640,22 @@ export function NextSlotPlayer({
                     </span>
                     <div className="flex h-[58px] w-full items-end border-b border-white/15 pb-[1px] min-[420px]:h-[90px]">
                       <div
-                        className="w-full"
+                        className="relative w-full overflow-hidden"
                         style={{
                           height: `${pct}%`,
                           backgroundColor: soloPack.entry.color,
                           boxShadow: count > 0 ? "inset 0 2px 0 rgb(255 255 255 / 0.28)" : undefined,
                         }}
-                      />
+                      >
+                        {hdrOn && count > 0 && (
+                          <img
+                            src={soloPack.hdrTexture}
+                            alt=""
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-0 h-full w-full object-fill"
+                          />
+                        )}
+                      </div>
                     </div>
                     <span className="mt-1 font-pixel text-[8px] text-zinc-300 min-[420px]:text-[9px]">{label}</span>
                   </div>
@@ -597,7 +682,7 @@ export function NextSlotPlayer({
               </div>
               <div className="relative h-1.5 w-full overflow-hidden bg-zinc-900 min-[420px]:h-2">
                 <div
-                  className="h-full"
+                  className="relative h-full overflow-hidden"
                   style={{
                     width: `${Math.min(100, (soloPack.entry.stop.wallSec / soloPack.entry.stop.budgetSec) * 100)}%`,
                     backgroundColor:
@@ -605,7 +690,20 @@ export function NextSlotPlayer({
                         ? "#fb7185"
                         : soloPack.entry.color,
                   }}
-                />
+                >
+                  {hdrOn && (
+                    <img
+                      src={
+                        soloPack.entry.stop.kind === "filter_blocked"
+                          ? "/hdr/rose.png"
+                          : soloPack.hdrTexture
+                      }
+                      alt=""
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 h-full w-full object-fill"
+                    />
+                  )}
+                </div>
               </div>
             </div>
           </div>
@@ -622,10 +720,11 @@ export function NextSlotPlayer({
                 >
                   <div className="flex items-center justify-between gap-1.5 min-[420px]:gap-2">
                     <div className="flex min-w-0 items-center gap-1.5">
-                      <span
+                      <HdrSwatch
+                        hdrOn={hdrOn}
+                        hdrSrc={p.hdrTexture}
+                        sdrColor={p.entry.color}
                         className="h-2 w-2 shrink-0 min-[420px]:h-2.5 min-[420px]:w-2.5"
-                        style={{ backgroundColor: p.entry.color }}
-                        aria-hidden="true"
                       />
                       <span className="truncate font-pixel text-[10px] text-white min-[420px]:text-[11px]">
                         {p.entry.model}
@@ -685,8 +784,28 @@ export function NextSlotPlayer({
         )}
       </div>
 
-      {/* BOTTOM DOCK: 3-SLOT MINECRAFT HOTBAR */}
+      {/* BOTTOM DOCK: 3-SLOT MINECRAFT HOTBAR + LIVE HDR/SDR TOGGLE */}
       <footer className="relative flex shrink-0 items-center justify-center border-t border-white/[0.08] bg-black/55 px-2 py-1.5 min-[420px]:px-2.5 min-[420px]:py-2">
+        <button
+          type="button"
+          onClick={() => setHdrOn((v) => !v)}
+          title="Toggle BT.2020 HLG HDR highlights (press H)"
+          aria-pressed={hdrOn}
+          className={`absolute left-2 bottom-2 flex items-center gap-1 rounded-[3px] border px-1.5 py-0.5 font-pixel text-[8px] transition-colors min-[420px]:left-2.5 min-[420px]:text-[9px] ${
+            hdrOn
+              ? "border-[#38f3ff]/60 bg-[#38f3ff]/10 text-white"
+              : "border-white/15 bg-black/50 text-zinc-500 hover:text-zinc-300"
+          }`}
+        >
+          <HdrSwatch
+            hdrOn={hdrOn}
+            hdrSrc="/hdr/cyan.png"
+            sdrColor={hdrOn ? "#38f3ff" : "#52525b"}
+            className="h-1.5 w-1.5 shrink-0"
+          />
+          <span>{hdrOn ? "HDR" : "SDR"}</span>
+        </button>
+
         <div className="flex items-center gap-1" role="tablist" aria-label="Next Slot navigation">
           {(
             [
@@ -709,15 +828,33 @@ export function NextSlotPlayer({
                 <span
                   className={`relative flex h-9 w-9 items-center justify-center transition-transform min-[420px]:h-11 min-[420px]:w-11 ${
                     active
-                      ? "z-10 scale-[1.06] border-[3px] border-[#f4f4f5] bg-[#2a2623] shadow-[inset_0_0_0_2px_#141210,0_0_0_1px_#000]"
+                      ? hdrOn
+                        ? "z-10 scale-[1.06] bg-[#2a2623] p-[3px] shadow-[0_0_0_1px_#000]"
+                        : "z-10 scale-[1.06] border-[3px] border-[#f4f4f5] bg-[#2a2623] shadow-[inset_0_0_0_2px_#141210,0_0_0_1px_#000]"
                       : "border-2 border-[#59534d] bg-[#1b1816] shadow-[inset_2px_2px_0_#0f0d0c,inset_-2px_-2px_0_#38332e] hover:border-[#878078]"
                   }`}
                 >
-                  {id === 1 && <SlotOneItemIcon slug={activePack.slug} className="h-6 w-6 min-[420px]:h-7 min-[420px]:w-7" />}
-                  {id === 2 && <MapIcon className="h-6 w-6 min-[420px]:h-7 min-[420px]:w-7" />}
-                  {id === 3 && <BookIcon className="h-6 w-6 min-[420px]:h-7 min-[420px]:w-7" />}
-                  <span className="pointer-events-none absolute right-0.5 bottom-0 font-pixel text-[9px] leading-none text-white drop-shadow-[1px_1px_0_#000] min-[420px]:text-[10px]">
-                    {id}
+                  {active && hdrOn && (
+                    <img
+                      src="/hdr/white.png"
+                      alt=""
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 h-full w-full object-fill"
+                    />
+                  )}
+                  <span
+                    className={`relative flex h-full w-full items-center justify-center ${
+                      active && hdrOn
+                        ? "bg-[#2a2623] shadow-[inset_0_0_0_2px_#141210]"
+                        : ""
+                    }`}
+                  >
+                    {id === 1 && <SlotOneItemIcon slug={activePack.slug} className="h-6 w-6 min-[420px]:h-7 min-[420px]:w-7" />}
+                    {id === 2 && <MapIcon className="h-6 w-6 min-[420px]:h-7 min-[420px]:w-7" />}
+                    {id === 3 && <BookIcon className="h-6 w-6 min-[420px]:h-7 min-[420px]:w-7" />}
+                    <span className="pointer-events-none absolute right-0.5 bottom-0 font-pixel text-[9px] leading-none text-white drop-shadow-[1px_1px_0_#000] min-[420px]:text-[10px]">
+                      {id}
+                    </span>
                   </span>
                 </span>
                 <span

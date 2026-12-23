@@ -35,13 +35,17 @@ export async function GET(
     return new NextResponse("Not found", { status: 404 })
   }
 
-  const filePath = path.join(process.cwd(), "public", "replays", fname)
+  const hdr = req.nextUrl.searchParams.get("hdr") === "1"
+  const filePath = hdr
+    ? path.join(process.cwd(), "public", "replays", "hdr", fname)
+    : path.join(process.cwd(), "public", "replays", fname)
   let size = 0
   try {
     size = statSync(filePath).size
   } catch {
     // In production (Vercel), stream directly from verified Hugging Face dataset CDN (supports HTTP 206)
-    return NextResponse.redirect(`${HF_REPLAY_BASE}/${fname}`, 302)
+    const target = hdr ? `${HF_REPLAY_BASE}/hdr/${fname}` : `${HF_REPLAY_BASE}/${fname}`
+    return NextResponse.redirect(target, 302)
   }
 
   const range = req.headers.get("range")
