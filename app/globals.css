@@ -13,6 +13,7 @@
   --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-hand: var(--font-caveat), "Bradley Hand", cursive;
+  --font-pixel: var(--font-silkscreen), ui-monospace, Menlo, monospace;
 }
 
 @layer base {
@@ -62,6 +63,15 @@
 .paper {
   background-image: radial-gradient(rgb(255 255 255 / 0.055) 1px, transparent 1.4px);
   background-size: 26px 26px;
+}
+
+/* Original dark procedural pixel-earth tiling for the Next Slot X Player Card */
+.mc-dirt {
+  background-color: #17110c;
+  background-image:
+    radial-gradient(ellipse at 50% 45%, rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.52)),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%231b130d'/%3E%3Crect x='0' y='0' width='2' height='2' fill='%23231911'/%3E%3Crect x='4' y='1' width='2' height='2' fill='%23150f0a'/%3E%3Crect x='9' y='0' width='3' height='2' fill='%23251b12'/%3E%3Crect x='14' y='2' width='2' height='2' fill='%23140e09'/%3E%3Crect x='2' y='4' width='2' height='2' fill='%23271c13'/%3E%3Crect x='7' y='5' width='2' height='2' fill='%23120c08'/%3E%3Crect x='11' y='4' width='2' height='2' fill='%23231911'/%3E%3Crect x='0' y='8' width='3' height='2' fill='%23140e09'/%3E%3Crect x='5' y='9' width='2' height='2' fill='%23261b12'/%3E%3Crect x='10' y='8' width='2' height='2' fill='%23150f0a'/%3E%3Crect x='13' y='9' width='3' height='2' fill='%23241a12'/%3E%3Crect x='1' y='12' width='2' height='2' fill='%23241a11'/%3E%3Crect x='6' y='13' width='3' height='2' fill='%23140e09'/%3E%3Crect x='11' y='12' width='2' height='2' fill='%23271c13'/%3E%3Crect x='14' y='14' width='2' height='2' fill='%23130d08'/%3E%3Crect x='8' y='3' width='1' height='1' fill='%2333251a'/%3E%3Crect x='3' y='10' width='1' height='1' fill='%23302218'/%3E%3C/svg%3E");
+  background-size: 100% 100%, 32px 32px;
 }
 
 /* Scroll-linked guide arrows. The scroll handler owns the line offsets. */

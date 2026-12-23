@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
-import { Caveat, Inter, JetBrains_Mono } from "next/font/google"
-import { TopNav } from "./_components/TopNav"
+import { Caveat, Inter, JetBrains_Mono, Silkscreen } from "next/font/google"
+import { SiteChrome } from "./_components/SiteChrome"
 import "./globals.css"
 
 const inter = Inter({
@@ -11,6 +11,12 @@ const inter = Inter({
 })
 const mono = JetBrains_Mono({ subsets: ["latin"], display: "swap", variable: "--font-jetbrains" })
 const hand = Caveat({ subsets: ["latin"], display: "swap", variable: "--font-caveat" })
+const pixel = Silkscreen({
+  subsets: ["latin"],
+  weight: ["400", "700"],
+  display: "swap",
+  variable: "--font-silkscreen",
+})
 
 const title = "MinecraftBench: raw pixels to raw inputs"
 const description =
@@ -34,31 +40,13 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${mono.variable} ${hand.variable}`}>
+    <html lang="en" className={`${inter.variable} ${mono.variable} ${hand.variable} ${pixel.variable}`}>
       <body className="flex min-h-screen flex-col">
         <noscript>
           <style>{`.reveal,.grow,.sk-fade{opacity:1!important;transform:none!important}.sk-draw{stroke-dashoffset:0!important}.ink-word{clip-path:none!important}`}</style>
         </noscript>
-        <TopNav />
-        <main className="paper w-full flex-1 overflow-x-clip">{children}</main>
-        <Footer />
+        <SiteChrome>{children}</SiteChrome>
       </body>
     </html>
-  )
-}
-
-function Footer() {
-  return (
-    <footer className="border-t border-white/[0.07]">
-      <div className="mx-auto flex max-w-[1320px] flex-col gap-2 px-4 py-6 text-xs text-mute sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <span>
-          Built by{" "}
-          <a href="https://elliotarledge.com" className="text-white hover:text-leaf-soft">
-            Elliot Arledge
-          </a>
-        </span>
-        <span>Not affiliated with Mojang or Microsoft. Minecraft is a trademark of Mojang Synergies AB.</span>
-      </div>
-    </footer>
   )
 }
