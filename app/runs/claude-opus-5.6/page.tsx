@@ -3,6 +3,7 @@ import { JumpToLine } from "../../_components/JumpToLine"
 import { ReplayTheater } from "../../_components/ReplayTheater"
 import { RunClock } from "../../_components/RunClock"
 import { BigStat, Caption, Chapter, Check, Clip, Diagram, Facts, RunShell } from "../../_components/RunStoryParts"
+import { ModelStory } from "../../_components/story/ModelStory"
 import { ScrollReveal } from "../../_components/ScrollReveal"
 import { StageFunnel } from "../../_components/StageFunnel"
 import { StopFlag } from "../../_components/StopFlag"
@@ -10,43 +11,17 @@ import { TextureSlamDiagram } from "../../_components/TextureSlamDiagram"
 import { TraceExplorer } from "../../_components/TraceExplorer"
 import { TypingQuote } from "../../_components/TypingQuote"
 import { OPUS, OPUS_QUOTES, OPUS_STORY } from "../../_lib/benchmark-data"
+import { playerMeta } from "../../_lib/player-meta"
 
-export const metadata: Metadata = {
-  title: "Claude Opus 5.6",
-  description:
-    "Zero neural nets. A hand-written C++ agent with texture SLAM and 3D A* that scored 16.8 and cleared the iron, pickaxe and diamond gates on 256 unseen worlds.",
-}
+export const metadata: Metadata = playerMeta(OPUS, OPUS.href)
 
 const S = OPUS_STORY
 
 export default function OpusRunPage() {
   return (
-    <RunShell story={S}>
-      <Chapter
-        story={S}
-        id="gates"
-        first
-        title="The first to clear three gates."
-        lead="Iron in half the worlds, an iron pickaxe in a quarter, diamonds in one of twenty. No run had passed all three."
-      >
-        <ScrollReveal>
-          <Clip
-            src="/api/replay/opus-diamonds"
-            poster="/posters/opus_thumb_diamonds.jpg"
-            label="The agent breaking diamond ore with an iron pickaxe"
-          />
-          <Caption>An iron pickaxe, a torch, and diamond ore. In real time.</Caption>
-        </ScrollReveal>
-        <Facts
-          items={[
-            ["143/256", "Iron Ingot. Gate: 50%"],
-            ["139/256", "Iron Pickaxe. Gate: 25%"],
-            ["27/256", "Diamond. Gate: 5%"],
-            ["183/256", "alive at the end"],
-          ]}
-        />
-      </Chapter>
-
+    <>
+      <ModelStory slug="claude-opus-5.6" />
+      <RunShell story={S}>
       <Chapter
         story={S}
         id="slam"
@@ -172,14 +147,15 @@ export default function OpusRunPage() {
       <Chapter story={S} id="trace" title="Read what it was thinking." lead="The key decisions, commands and failures, in order.">
         <TraceExplorer story={S} />
       </Chapter>
-    </RunShell>
+      </RunShell>
+    </>
   )
 }
 
 function LabResult({ from, to, children }: { from: number; to: number; children: string }) {
   return (
     <div>
-      <p className="whitespace-nowrap font-hand text-4xl font-bold sm:text-7xl">
+      <p className="whitespace-nowrap font-display text-4xl font-bold sm:text-7xl">
         <span className="text-zinc-500">{from} →</span> <span style={{ color: OPUS.color }}>{to}</span>
       </p>
       <p className="mt-2 text-sm text-mute sm:text-base">{children}</p>

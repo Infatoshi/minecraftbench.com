@@ -12,7 +12,8 @@ import { StopFlag } from "./StopFlag"
 export function RunShell({ story, children }: { story: RunStory; children: ReactNode }) {
   return (
     <div
-      className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:grid lg:grid-cols-[256px_minmax(0,1fr)] lg:gap-16"
+      id="deeper"
+      className="mx-auto max-w-[1320px] scroll-mt-14 px-4 sm:px-6 lg:grid lg:grid-cols-[256px_minmax(0,1fr)] lg:gap-16"
       style={{ "--accent": story.accent } as CSSProperties}
     >
       <MilestoneRail story={story} />
@@ -51,7 +52,7 @@ export function Chapter({
             <p className="text-2xl font-semibold tracking-tight sm:text-3xl">
               <ModelName entry={entry} />
             </p>
-            <p className="mt-2 max-w-2xl font-hand text-2xl leading-tight sm:text-3xl" style={{ color: entry.color }}>
+            <p className="mt-2 max-w-2xl font-display text-2xl leading-tight sm:text-3xl" style={{ color: entry.color }}>
               “{entry.hook}”
             </p>
           </div>
@@ -61,7 +62,7 @@ export function Chapter({
         </div>
       )}
       <Heading
-        className={`max-w-4xl font-hand font-bold tracking-normal ${
+        className={`max-w-4xl font-display font-bold tracking-normal ${
           first ? "text-6xl sm:text-8xl" : "text-5xl sm:text-7xl"
         }`}
       >
@@ -102,7 +103,7 @@ export function Clip(props: { src: string; poster: string; label: string }) {
 
 export function Caption({ children }: { children: string }) {
   return (
-    <p className="mt-4 text-center font-hand text-2xl text-zinc-300 sm:text-3xl">
+    <p className="mt-4 text-center font-display text-2xl text-zinc-300 sm:text-3xl">
       <InkText text={children} />
     </p>
   )
@@ -115,7 +116,7 @@ export function Facts({ items }: { items: [value: string, label: string][] }) {
         {items.map(([value, label]) => (
           <div key={label} className="flex flex-col-reverse justify-end gap-1">
             <dt className="text-sm text-mute">{label}</dt>
-            <dd className="font-hand text-4xl font-bold sm:text-5xl">{value}</dd>
+            <dd className="font-display text-4xl font-bold sm:text-5xl">{value}</dd>
           </div>
         ))}
       </dl>
@@ -127,7 +128,7 @@ export function Check({ term, value }: { term: string; value: string }) {
   return (
     <div>
       <dt className="text-sm text-mute">{term}</dt>
-      <dd className="mt-1 flex items-center gap-2 font-hand text-3xl font-bold">
+      <dd className="mt-1 flex items-center gap-2 font-display text-3xl font-bold">
         <svg viewBox="0 0 24 24" aria-hidden="true" className="h-7 w-7 shrink-0 text-leaf">
           <path d="M3 13C6 15 8 18 9.5 21C12 13 16 7 22 3" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
@@ -140,7 +141,7 @@ export function Check({ term, value }: { term: string; value: string }) {
 export function BigStat({ value, tone, children }: { value: string; tone: string; children: ReactNode }) {
   return (
     <div>
-      <p className={`font-hand text-7xl font-bold sm:text-9xl ${tone}`}>{value}</p>
+      <p className={`font-display text-7xl font-bold sm:text-9xl ${tone}`}>{value}</p>
       <p className="mt-2 text-sm text-mute sm:text-base">{children}</p>
     </div>
   )

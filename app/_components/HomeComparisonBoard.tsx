@@ -134,7 +134,7 @@ export function HomeComparisonBoard() {
             </span>
           </li>
         ))}
-        <li className="font-hand text-xl text-mute">pick a checkpoint to watch it</li>
+        <li className="font-display text-xl text-mute">pick a checkpoint to watch it</li>
       </ul>
 
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] lg:gap-14">
@@ -213,7 +213,7 @@ export function HomeComparisonBoard() {
             <p className="text-sm text-mute">
               <ModelName entry={entry} />
             </p>
-            <h4 className="mt-1 font-hand text-4xl font-bold sm:text-5xl">{checkpoint.label}</h4>
+            <h4 className="mt-1 font-display text-4xl font-bold sm:text-5xl">{checkpoint.label}</h4>
             <dl className="mt-5 grid grid-cols-2 gap-4">
               <div>
                 <dt className="text-xs text-mute">Fastest of {entry.episodes} worlds</dt>

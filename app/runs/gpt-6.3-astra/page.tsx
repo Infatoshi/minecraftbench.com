@@ -7,46 +7,22 @@ import { JumpToLine } from "../../_components/JumpToLine"
 import { ReplayTheater } from "../../_components/ReplayTheater"
 import { RunClock } from "../../_components/RunClock"
 import { BigStat, Caption, Chapter, Check, Clip, Diagram, Facts, RunShell } from "../../_components/RunStoryParts"
+import { ModelStory } from "../../_components/story/ModelStory"
 import { ScrollReveal } from "../../_components/ScrollReveal"
 import { StageFunnel } from "../../_components/StageFunnel"
 import { StopFlag } from "../../_components/StopFlag"
 import { TraceExplorer } from "../../_components/TraceExplorer"
 import { TypingQuote } from "../../_components/TypingQuote"
 import { ASTRA_STORY, QUOTES, RUN } from "../../_lib/benchmark-data"
+import { playerMeta } from "../../_lib/player-meta"
 
-export const metadata: Metadata = {
-  title: "GPT-6.3 Astra",
-  description:
-    "Zero bytes of weights, 8,719 lines of C++20, Obsidian on unseen worlds, and a safety filter 7h 25m before the deadline.",
-}
+export const metadata: Metadata = playerMeta(RUN, RUN.href)
 
 export default function RunPage() {
   return (
-    <RunShell story={ASTRA_STORY}>
-      <Chapter
-        story={ASTRA_STORY}
-        id="challenge"
-        first
-        title="Raw pixels in. Raw inputs out."
-        lead="One model, one H100, 12 hours. Build a player that survives Minecraft from an empty inventory."
-      >
-        <ScrollReveal>
-          <Clip
-            src="/api/replay/trees"
-            poster="/posters/thumb_trees.jpg"
-            label="The agent chopping a tree in daylight"
-          />
-        </ScrollReveal>
-        <Facts
-          items={[
-            ["12h", "budget"],
-            ["1x H100", "80GB PCIe"],
-            ["427x240", "RGB frames, nothing else"],
-            ["0", "macros"],
-          ]}
-        />
-      </Chapter>
-
+    <>
+      <ModelStory slug="gpt-6.3-astra" />
+      <RunShell story={ASTRA_STORY}>
       <Chapter
         story={ASTRA_STORY}
         id="vision"
@@ -155,7 +131,7 @@ export default function RunPage() {
         <ScrollReveal>
           <div className="mx-auto max-w-3xl">
             <StopFlag stop={RUN.stop} />
-            <p className="mt-6 font-hand text-3xl leading-tight text-[#ff7a5c] sm:text-4xl">
+            <p className="mt-6 font-display text-3xl leading-tight text-[#ff7a5c] sm:text-4xl">
               <InkText text="“This content was flagged for possible cybersecurity risk.”" />
             </p>
             <p className="mt-4 max-w-2xl text-base leading-relaxed text-mute">
@@ -174,6 +150,7 @@ export default function RunPage() {
       <Chapter story={ASTRA_STORY} id="trace" title="Read what it was thinking." lead="The key decisions, commands and failures, in order.">
         <TraceExplorer story={ASTRA_STORY} />
       </Chapter>
-    </RunShell>
+      </RunShell>
+    </>
   )
 }

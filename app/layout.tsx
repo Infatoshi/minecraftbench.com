@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
-import { Caveat, Inter, JetBrains_Mono, Silkscreen } from "next/font/google"
+import { Inter, JetBrains_Mono } from "next/font/google"
+import localFont from "next/font/local"
 import { SiteChrome } from "./_components/SiteChrome"
 import "./globals.css"
 
@@ -10,12 +11,17 @@ const inter = Inter({
   variable: "--font-inter",
 })
 const mono = JetBrains_Mono({ subsets: ["latin"], display: "swap", variable: "--font-jetbrains" })
-const hand = Caveat({ subsets: ["latin"], display: "swap", variable: "--font-caveat" })
-const pixel = Silkscreen({
-  subsets: ["latin"],
-  weight: ["400", "700"],
+/**
+ * Playpen Sans, the handwriting for headings, quotes, figures and chart labels. Those were laid out for a
+ * much narrower face, so size-adjust draws it smaller and every label still fits its box.
+ */
+const display = localFont({
+  src: "./fonts/playpen-sans-latin-wght.woff2",
+  weight: "100 800",
   display: "swap",
-  variable: "--font-silkscreen",
+  variable: "--font-hand",
+  adjustFontFallback: false,
+  declarations: [{ prop: "size-adjust", value: "74%" }],
 })
 
 const title = "MinecraftBench: raw pixels to raw inputs"
@@ -40,7 +46,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${mono.variable} ${hand.variable} ${pixel.variable}`}>
+    <html lang="en" className={`${inter.variable} ${mono.variable} ${display.variable}`}>
       <body className="flex min-h-screen flex-col">
         <noscript>
           <style>{`.reveal,.grow,.sk-fade{opacity:1!important;transform:none!important}.sk-draw{stroke-dashoffset:0!important}.ink-word{clip-path:none!important}`}</style>

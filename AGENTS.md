@@ -43,6 +43,8 @@ Folders inside `benchmarks/rl/`:
 - NEVER commit anything from `benchmarks/rl/var/` (weights, assets, banks, runs, jars, engine
   builds) or anything from `~/dev/netherite`. The repo is public. `*.o`, `*.so`, `var/`, `out/`,
   and `public/preview-icons/` are gitignored; keep it that way.
+- Exception, decided by Elliot on 2026-12-22: the site draws with real Minecraft 1.7.10 block and item textures. Only the
+  files `media/extract_textures.py` writes to `public/textures/` are tracked. Jars and every other asset stay out.
 - NEVER vendor, quote, or copy anything from `~/dev/minecraft/mc-1.11.2-env` into this repo or
   into agent-visible context: it bundles decompiled Mojang source (illegal to redistribute) and
   this repo + its traces are PUBLIC. Only derived data crosses over (block grids, state CSVs,
@@ -92,8 +94,18 @@ When Elliot asks to benchmark a model on MinecraftBench (default effort `high`, 
 - Homepage `/` is an index of many runs, never one model's essay: a compact hero, one clickable tile per entry
   in `MODELS` (`RunTile.tsx`), then one comparison section (`ComparisonSection.tsx`: score and wall clock rows,
   then `HomeComparisonBoard.tsx`, one curve per model). A new model is one new entry in `MODELS`. After a
-  layout change, check it with 1 and 3+ entries in a scratch copy. Each run gets a scroll story at `app/runs/<slug>/page.tsx`,
-  built from a `RunStory` object (chapters, phases, trace marks, replays, accent) and the pieces in `RunStoryParts.tsx`. `/rl` redirects to `/`.
+  layout change, check it with 1 and 3+ entries in a scratch copy. Each run page at `app/runs/<slug>/page.tsx` opens with
+  its model story, then the deep dive: a `RunStory` object (chapters, phases, trace marks, replays, accent) and the pieces
+  in `RunStoryParts.tsx`. `/rl` redirects to `/`.
+- Model story (`app/_components/story/ModelStory.tsx`): the format for every benchmark run, chosen by Elliot. One
+  scroll-driven component for both the run page and the X card, drawn with real game textures, never lookalikes.
+  `/embed/<slug>` is what X loads in a post, `/card/<slug>` is the link to post. Never fork it per surface: size everything
+  in `--u` and check 360x360, 480x480, 390x844 and 1440x900. Pass it a slug, not an entry.
+- New model, in order: `MODELS` entry; `COPY` entry and `FEATURED` in `app/_lib/story-data.ts`; per-world results with
+  `benchmarks/rl/tools/export_worlds.py` (all models in one call, it checks itself against the sweep JSONs);
+  `media/render_cards.py` for the preview still; a post in `media/posts/model-story/posts.md`.
+- Task board: each task is counted only over worlds that got as far as starting it, and a model only reads as behind
+  when the gap clears a two-proportion z of 1.96. Do not write a claim the board does not show.
 - Site numbers, verbatim quotes and trace line numbers live in `app/_lib/benchmark-data.ts`. Clips stream from
   `public/replays/` (gitignored) through `app/api/replay/[seed]/route.ts`, which redirects to Hugging Face
   when the local file is missing (Vercel). Posters are tracked in `public/posters/`; images in
@@ -115,4 +127,6 @@ and every X post about a run must have:
    next to the model name and on the 0h to 12h run clock. `completed` draws a green tick instead of a flag.
 
 ## Style
+Handwriting is Playpen Sans (`font-display`): titles, big figures, short captions, diagram and chart labels. Long
+trace quotes and everything small are Inter. Elliot likes handwriting but found Caveat too rough to read; no slanted or thin scripts, no pixel fonts.
 No emojis, no em dashes. Minimal changes. UV only for Python. Tests/build must pass before done.

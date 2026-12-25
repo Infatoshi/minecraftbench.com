@@ -12,7 +12,7 @@ export function Score({
 }) {
   return (
     <div className={className}>
-      <p className="whitespace-nowrap font-hand leading-none">
+      <p className="whitespace-nowrap font-display leading-none">
         {entry.score0d === null ? (
           <span className="text-2xl font-bold text-[#fbbf24]">pending re-eval</span>
         ) : (

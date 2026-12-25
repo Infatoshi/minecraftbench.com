@@ -14,7 +14,7 @@ export function RecallClimb({ versions }: { versions: NetVersion[] }) {
       <ol className="flex flex-col gap-4">
         {versions.map((v, i) => (
           <li key={v.name} className="grid grid-cols-[3rem_minmax(0,1fr)_4.5rem] items-center gap-3">
-            <span className="font-hand text-3xl font-bold leading-none">{v.name}</span>
+            <span className="font-display text-3xl font-bold leading-none">{v.name}</span>
             <div className="h-8 overflow-hidden rounded-[4px] bg-white/[0.05]">
               <div
                 className="grow h-full rounded-r-[4px] bg-(--accent)"

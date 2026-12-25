@@ -4,49 +4,24 @@ import { RecallClimb } from "../../_components/RecallClimb"
 import { ReplayTheater } from "../../_components/ReplayTheater"
 import { RunClock } from "../../_components/RunClock"
 import { BigStat, Caption, Chapter, Check, Clip, Diagram, Facts, RunShell } from "../../_components/RunStoryParts"
+import { ModelStory } from "../../_components/story/ModelStory"
 import { ScrollReveal } from "../../_components/ScrollReveal"
 import { StageFunnel } from "../../_components/StageFunnel"
 import { StopFlag } from "../../_components/StopFlag"
 import { TraceExplorer } from "../../_components/TraceExplorer"
 import { TypingQuote } from "../../_components/TypingQuote"
 import { NEON, NEON_QUOTES, NEON_STORY, VISNETS } from "../../_lib/benchmark-data"
+import { playerMeta } from "../../_lib/player-meta"
 
-export const metadata: Metadata = {
-  title: "Gemini 4 Neon",
-  description:
-    "17.9 MB of CNNs trained from scratch on the H100, 541 lines of CUDA inference, and a Diamond Pickaxe on an unseen world.",
-}
+export const metadata: Metadata = playerMeta(NEON, NEON.href)
 
 const S = NEON_STORY
 
 export default function NeonRunPage() {
   return (
-    <RunShell story={S}>
-      <Chapter
-        story={S}
-        id="eyes"
-        first
-        title="It trained its own eyes."
-        lead="No downloaded weights, no human demos. Neon labeled its own frames, trained two neural nets, and wired them to a player."
-      >
-        <ScrollReveal>
-          <Clip
-            src="/api/replay/neon-flint"
-            poster="/posters/neon_thumb_flint.jpg"
-            label="The agent crafting an iron pickaxe, then flint and steel, at a crafting table"
-          />
-          <Caption>An iron pickaxe, then flint and steel. Every click is raw mouse input.</Caption>
-        </ScrollReveal>
-        <Facts
-          items={[
-            ["17.9 MB", "of trained CNNs"],
-            ["224x128", "RGB frames, nothing else"],
-            ["165/256", "alive at the end"],
-            ["0", "macros"],
-          ]}
-        />
-      </Chapter>
-
+    <>
+      <ModelStory slug="gemini-4-neon" />
+      <RunShell story={S}>
       <Chapter
         story={S}
         id="nets"
@@ -152,6 +127,7 @@ export default function NeonRunPage() {
       <Chapter story={S} id="trace" title="Read what it was thinking." lead="The key decisions, commands and failures, in order.">
         <TraceExplorer story={S} />
       </Chapter>
-    </RunShell>
+      </RunShell>
+    </>
   )
 }

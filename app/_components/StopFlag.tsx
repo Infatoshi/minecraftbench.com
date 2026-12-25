@@ -31,13 +31,13 @@ export function StopFlag({
   const done = stop.kind === "completed"
   if (stop.kind === "time_limit") {
     return (
-      <span className={`font-hand text-2xl font-bold leading-none ${className}`} style={{ color }}>
+      <span className={`font-display text-2xl font-bold leading-none ${className}`} style={{ color }}>
         {fmtHm(stop.wallSec)} / {fmtHm(stop.budgetSec)}
       </span>
     )
   }
   return (
-    <span className={`inline-flex items-end gap-2.5 font-hand ${className}`}>
+    <span className={`inline-flex items-end gap-2.5 font-display ${className}`}>
       <svg
         viewBox={done ? "-20 -22 44 44" : "-6 -78 56 82"}
         aria-hidden="true"

@@ -342,7 +342,6 @@ export interface Chapter {
 }
 
 export const CHAPTERS: Chapter[] = [
-  { id: "challenge", time: "00:00", title: "The Challenge", sub: "Raw pixels, Vanilla 1.7.10" },
   { id: "vision", time: "00:10", title: "0 B Inverse Vision", sub: "Ditching neural nets" },
   { id: "go-explore", time: "00:55", title: "Self-Built Go-Explore", sub: "12-way checkpoint bank" },
   { id: "obsidian", time: "01:00-04:30", title: "Stage 10 Obsidian", sub: "Unseen Java replays" },
@@ -548,7 +547,6 @@ export const OPUS_STORY: RunStory = {
   entry: OPUS,
   accent: OPUS.color,
   chapters: [
-    { id: "gates", time: "00:00", title: "Three gates cleared", sub: "Iron, pickaxe, diamond" },
     { id: "slam", time: "00:24", title: "Texture SLAM", sub: "A map, not a neural net" },
     { id: "lab", time: "03:24", title: "The A/B lab", sub: "Up to 48 worlds a test" },
     { id: "obsidian", time: "07:31", title: "First Obsidian", sub: "From an empty start" },
@@ -654,7 +652,6 @@ export const NEON_STORY: RunStory = {
   entry: NEON,
   accent: NEON.color,
   chapters: [
-    { id: "eyes", time: "00:00", title: "It trained its own eyes", sub: "17.9 MB of CNNs" },
     { id: "nets", time: "00:17", title: "PyTorch to CUDA", sub: "Two nets, 541 lines" },
     { id: "climb", time: "01:00", title: "DAgger climb", sub: "Mean recall 80% to 95%" },
     { id: "diamond", time: "06:54", title: "Diamond breakthrough", sub: "VisNet-v5 on dev s103" },

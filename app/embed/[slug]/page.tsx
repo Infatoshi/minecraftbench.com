@@ -1,41 +1,19 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
-import { NextSlotPlayer } from "../../_components/NextSlotPlayer"
+import { ModelStory } from "../../_components/story/ModelStory"
 import { MODELS } from "../../_lib/benchmark-data"
+import { bySlug, slugOf } from "../../_lib/story-data"
 
-function findModel(slug: string) {
-  return MODELS.find((m) => m.href === `/runs/${slug}`)
-}
+type Props = { params: Promise<{ slug: string }> }
 
 export function generateStaticParams() {
-  return MODELS.map((m) => ({ slug: m.href.replace(/^\/runs\//, "") }))
+  return MODELS.map((m) => ({ slug: slugOf(m) }))
 }
 
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<{ slug: string }>
-}): Promise<Metadata> {
-  const { slug } = await params
-  const entry = findModel(slug)
-  if (!entry) return { title: "Interactive Player" }
-  return {
-    title: `${entry.model} Interactive Player`,
-    description: `${entry.model} (${entry.effort}): ${entry.hook}`,
-  }
-}
+export const metadata: Metadata = { title: "Player", robots: { index: false } }
 
-export default async function EmbedModelPage({
-  params,
-}: {
-  params: Promise<{ slug: string }>
-}) {
+export default async function EmbedModelPage({ params }: Props) {
   const { slug } = await params
-  const entry = findModel(slug)
-  if (!entry) notFound()
-  return (
-    <div className="h-dvh w-screen overflow-hidden bg-[#17110c]">
-      <NextSlotPlayer initialSlug={slug} />
-    </div>
-  )
+  if (!bySlug(slug)) notFound()
+  return <ModelStory slug={slug} card />
 }

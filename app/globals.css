@@ -12,8 +12,7 @@
 
   --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, monospace;
-  --font-hand: var(--font-caveat), "Bradley Hand", cursive;
-  --font-pixel: var(--font-silkscreen), ui-monospace, Menlo, monospace;
+  --font-display: var(--font-hand), var(--font-inter), sans-serif;
 }
 
 @layer base {
@@ -65,16 +64,6 @@
   background-size: 26px 26px;
 }
 
-/* Original dark procedural pixel-earth tiling for the Next Slot X Player Card */
-.mc-dirt {
-  dynamic-range-limit: no-limit;
-  background-color: #17110c;
-  background-image:
-    radial-gradient(ellipse at 50% 45%, rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.52)),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%231b130d'/%3E%3Crect x='0' y='0' width='2' height='2' fill='%23231911'/%3E%3Crect x='4' y='1' width='2' height='2' fill='%23150f0a'/%3E%3Crect x='9' y='0' width='3' height='2' fill='%23251b12'/%3E%3Crect x='14' y='2' width='2' height='2' fill='%23140e09'/%3E%3Crect x='2' y='4' width='2' height='2' fill='%23271c13'/%3E%3Crect x='7' y='5' width='2' height='2' fill='%23120c08'/%3E%3Crect x='11' y='4' width='2' height='2' fill='%23231911'/%3E%3Crect x='0' y='8' width='3' height='2' fill='%23140e09'/%3E%3Crect x='5' y='9' width='2' height='2' fill='%23261b12'/%3E%3Crect x='10' y='8' width='2' height='2' fill='%23150f0a'/%3E%3Crect x='13' y='9' width='3' height='2' fill='%23241a12'/%3E%3Crect x='1' y='12' width='2' height='2' fill='%23241a11'/%3E%3Crect x='6' y='13' width='3' height='2' fill='%23140e09'/%3E%3Crect x='11' y='12' width='2' height='2' fill='%23271c13'/%3E%3Crect x='14' y='14' width='2' height='2' fill='%23130d08'/%3E%3Crect x='8' y='3' width='1' height='1' fill='%2333251a'/%3E%3Crect x='3' y='10' width='1' height='1' fill='%23302218'/%3E%3C/svg%3E");
-  background-size: 100% 100%, 32px 32px;
-}
-
 /* X Player Card: BT.2020 HLG images, shown only where the screen has the headroom */
 .hdr-only {
   display: none;
@@ -85,25 +74,129 @@
   }
 }
 
-/* X Player Card: a resting hotbar slot, and the notched experience bar track */
-.slot {
-  background: #1b1816;
-  box-shadow:
-    inset 2px 2px 0 #57504a,
-    inset -2px -2px 0 #34302c;
+/*
+ * Model story: one scroll-driven mineshaft for the run page and the X card.
+ * Every size is a multiple of --u, one percent of the stage's short side.
+ */
+.st-stage {
+  container-type: size;
+  dynamic-range-limit: no-limit;
 }
-.xp-track {
-  background: #2a3322;
+.st-scene,
+.st-rail {
+  --u: min(1cqw, 1cqh, 11px);
 }
-.xp-track::after {
-  content: "";
+.st-box {
+  width: calc(var(--u) * 100);
+  height: min(100cqh, calc(var(--u) * 130));
+  padding: calc(var(--u) * 3) calc(var(--u) * 6) calc(var(--u) * 9) calc(var(--u) * 12);
+}
+.st-title {
+  font-family: var(--font-display);
+  font-size: calc(var(--u) * 9);
+  font-weight: 650;
+  line-height: 0.86;
+}
+.st-body {
+  font-size: calc(var(--u) * 3.9);
+  line-height: 1.3;
+}
+.st-small {
+  font-size: calc(var(--u) * 3);
+  line-height: 1.4;
+}
+.st-scene[data-on="true"] .ink-word {
+  clip-path: inset(-0.3em -0.2em -0.35em -0.15em);
+}
+.st-grow {
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 900ms cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms);
+}
+.st-scene[data-on="true"] .st-grow {
+  transform: none;
+}
+.st-cue {
   position: absolute;
-  inset: 0;
-  background: repeating-linear-gradient(
-    90deg,
-    transparent 0 calc(100% / 6 - 1px),
-    rgb(0 0 0 / 0.55) calc(100% / 6 - 1px) calc(100% / 6)
-  );
+  /* On a tall phone the arrow stays near the words instead of the far edge. */
+  bottom: max(calc(var(--u) * 1.2), calc(50cqh - var(--u) * 66));
+  left: 50%;
+  width: calc(var(--u) * 5);
+  height: calc(var(--u) * 5);
+  margin-left: calc(var(--u) * -2.5);
+  animation: st-cue 1.6s ease-in-out infinite;
+}
+@keyframes st-cue {
+  50% {
+    transform: translateY(18%);
+  }
+}
+
+/* The rail is a ladder of blocks set into the left wall of the shaft */
+.st-rail {
+  position: absolute;
+  top: 50%;
+  left: calc(50% - var(--u) * 50);
+  width: calc(var(--u) * 10);
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+}
+.st-rail-line {
+  position: absolute;
+  top: calc(var(--u) * 4);
+  bottom: calc(var(--u) * 4);
+  left: calc(50% - var(--u) * 0.4);
+  width: calc(var(--u) * 0.8);
+  background: rgb(0 0 0 / 0.55);
+}
+.st-rail-line span {
+  display: block;
+  height: 100%;
+  background: #f5b84c;
+  transform: scaleY(var(--fill, 0));
+  transform-origin: top;
+}
+.st-rail button {
+  position: relative;
+  display: flex;
+  height: calc(var(--u) * 8);
+  align-items: center;
+  justify-content: center;
+}
+.st-rail-block {
+  width: calc(var(--u) * 2.6);
+  height: calc(var(--u) * 2.6);
+  background: linear-gradient(rgb(6 4 3 / 0.45), rgb(6 4 3 / 0.45)), url("/textures/cobblestone.png");
+  background-size: 100% 100%;
+  image-rendering: pixelated;
+  box-shadow: 0 0 0 calc(var(--u) * 0.5) #0a0807;
+}
+.st-rail button[data-past="true"] .st-rail-block {
+  background: url("/textures/gold_block.png") 0 0 / 100% 100%;
+}
+.st-rail button[aria-current="step"] .st-rail-block {
+  width: calc(var(--u) * 3.8);
+  height: calc(var(--u) * 3.8);
+}
+.st-rail-label {
+  display: none;
+  position: absolute;
+  right: 100%;
+  padding: 0.3em 0.7em;
+  background: rgb(10 8 7 / 0.82);
+  color: #a1a1aa;
+  font-size: max(13px, calc(var(--u) * 1.8));
+  white-space: nowrap;
+}
+.st-rail button[aria-current="step"] .st-rail-label,
+.st-rail button:hover .st-rail-label {
+  color: #ffffff;
+}
+@container (min-width: 1000px) and (min-aspect-ratio: 3/2) {
+  .st-rail-label {
+    display: block;
+  }
 }
 
 /* Scroll-linked guide arrows. The scroll handler owns the line offsets. */
@@ -253,13 +346,15 @@
   .sk-draw,
   .sk-fade,
   .ink-head,
-  .ink-word {
+  .ink-word,
+  .st-grow {
     transition: none;
   }
   .hero-letter,
   .hero-line,
   .hero-note,
   .sk-flow,
+  .st-cue,
   .caret,
   .live-dot {
     animation: none;

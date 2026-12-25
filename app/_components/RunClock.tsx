@@ -146,7 +146,7 @@ export function ClockAxis() {
       key={width}
       viewBox={`0 0 ${width} 30`}
       aria-hidden="true"
-      className={`h-auto w-full font-hand ${width === WIDE ? "hidden sm:block" : "sm:hidden"}`}
+      className={`h-auto w-full font-display ${width === WIDE ? "hidden sm:block" : "sm:hidden"}`}
     >
       {AXIS_HOURS.map((h) => (
         <text key={h} x={axisX(h * 3600, width)} y={22} fontSize={22} fontWeight={600} fill={DIM} textAnchor="middle">

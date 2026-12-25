@@ -92,7 +92,7 @@ export function Note({
     <text
       x={x}
       y={y}
-      className="sk-fade font-hand"
+      className="sk-fade font-display"
       fontSize={size}
       fontWeight={600}
       fill={color}

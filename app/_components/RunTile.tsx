@@ -39,7 +39,7 @@ export function RunTile({ entry }: { entry: ModelEntry }) {
         </h3>
         <Score entry={entry} className="shrink-0 text-right" caption />
       </div>
-      <p className="mt-1 font-hand text-2xl leading-tight text-zinc-100">“{entry.hook}”</p>
+      <p className="mt-1 font-display text-2xl leading-tight text-zinc-100">“{entry.hook}”</p>
       <p className="mt-2 text-[13px] leading-relaxed text-mute">
         {stats.map((s, i) => (
           <span key={s}>
@@ -62,7 +62,7 @@ export function RunTile({ entry }: { entry: ModelEntry }) {
         </a>
         <span
           aria-hidden="true"
-          className="font-hand text-2xl font-bold leading-none text-zinc-300 transition-colors group-hover:text-[#f5b84c]"
+          className="font-display text-2xl font-bold leading-none text-zinc-300 transition-colors group-hover:text-[#f5b84c]"
         >
           Open the run{" "}
           <span className="inline-block transition-transform group-hover:translate-x-1.5">→</span>

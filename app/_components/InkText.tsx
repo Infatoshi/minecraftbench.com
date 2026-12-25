@@ -76,10 +76,10 @@ function HeroSheet({
     <svg
       viewBox={`0 0 ${width} ${height}`}
       aria-hidden="true"
-      className={`h-auto w-full overflow-visible font-hand ${className}`}
+      className={`h-auto w-full overflow-visible font-display ${className}`}
     >
       {rows.map((line, row) => (
-        <text key={line} x={width / 2} y={128 + row * 142} textAnchor="middle" fontSize={168} fontWeight={700}>
+        <text key={line} x={width / 2} y={118 + row * 142} textAnchor="middle" fontSize={152} fontWeight={700}>
           {[...line].map((c, i) => (
             <tspan key={i} className="hero-letter" style={{ "--d": `${n++ * 26}ms` } as CSSProperties}>
               {c}
